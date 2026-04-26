@@ -1,3 +1,9 @@
+bitirme/frontend/node_modules/
+bitirme/dataset/
+bitirme/dataset_split/
+bitirme/processed_faces/
+bitirme/processed_frames/
+bitirme/backend/__pycache__/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -179,3 +185,12 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+# --- BİTİRME PROJESİ ÖZEL AYARLAR ---
+**/node_modules/
+**/dataset/
+**/dataset_split/
+**/processed_faces/
+**/processed_frames/
+**/uploads/
+**/*.pth
+**/.vscode/

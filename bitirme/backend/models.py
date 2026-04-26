@@ -1,0 +1,30 @@
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, TIMESTAMP, Text
+from database import Base
+from datetime import datetime
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    first_name = Column(String(100))
+    last_name = Column(String(100))
+    email = Column(String(255), unique=True, nullable=False)
+    password_hash = Column(Text, nullable=False)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+
+
+class Analysis(Base):
+    __tablename__ = "analysis"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    file_path = Column(Text)
+    result = Column(String(20))
+    confidence_score = Column(Float)
+    heatmap_path = Column(Text)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    
+    # --- YENİ EKLENEN SÜTUNLAR ---
+    processing_time = Column(Float)            # İşlem süresi (sn)
+    faces_detected = Column(Integer)           # Tespit edilen yüz sayısı
+    model_version = Column(String(50))         # Kullanılan modelin versiyonu
