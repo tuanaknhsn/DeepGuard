@@ -121,10 +121,10 @@ function Signup() {
             <p style={{ marginTop: '15px', color: 'var(--text-muted)', fontSize: '1.1rem' }}>
               Hesabınız başarıyla oluşturuldu. Şimdi giriş yaparak sistemi kullanmaya başlayabilirsiniz.
             </p>
-            
+
             <div style={{ marginTop: '30px' }}>
-              <button 
-                className="primary-btn" 
+              <button
+                className="primary-btn"
                 style={{ background: '#4ade80', border: 'none', width: '150px' }}
                 onClick={() => navigate("/")}
               >
