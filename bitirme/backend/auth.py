@@ -34,8 +34,8 @@ class UserLogin(BaseModel):
     password: str
 
 # --- SIGNUP ---
-@router.post("/singup")
-def singup(user: UserCreate, db: Session = Depends(get_db)):
+@router.post("/signup")
+def signup(user: UserCreate, db: Session = Depends(get_db)):
     # Email kontrolü
     existing_user = db.query(User).filter(User.email == user.email).first()
     if existing_user:

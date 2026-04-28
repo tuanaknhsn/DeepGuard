@@ -1,6 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Login from "./pages/Login";
-import Singup from "./pages/Singup"; 
+import Signup from "./pages/Signup"; 
 import Dashboard from "./pages/Dashboard";
 import "./App.css"; // Global stillerin her yerde geçerli olması için
 
@@ -12,7 +12,7 @@ function App() {
         <Route path="/" element={<Login />} />
         
         {/* Kayıt olma sayfası */}
-        <Route path="/singup" element={<Singup />} />
+        <Route path="/signup" element={<Signup />} />
         
         {/* Tüm analiz, geçmiş ve sonuç işlemlerinin yapıldığı ana panel */}
         <Route path="/dashboard" element={<Dashboard />} />

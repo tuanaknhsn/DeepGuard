@@ -1,16 +1,16 @@
-// frontend/src/pages/Singup.js
+// frontend/src/pages/Signup.js
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../App.css"; // Önceki mesajda verdiğim CSS dosyasını kullandığını varsayıyorum
 
-function Singup() {
+function Signup() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const navigate = useNavigate();
 
-  const handleSingup = async (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
 
     if (password !== confirmPassword) {
@@ -24,7 +24,7 @@ function Singup() {
     // last_name: "Yılmaz Ak" olur.
     const nameParts = fullName.trim().split(" ");
     const first_name = nameParts[0];
-    const last_name = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-"; 
+    const last_name = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-";
     // Eğer soyadı girilmezse veritabanına "-" veya boşluk gider.
 
     const payload = {
@@ -35,7 +35,7 @@ function Singup() {
     };
 
     try {
-      const res = await fetch("http://localhost:8000/auth/singup", {
+      const res = await fetch("http://localhost:8000/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -68,7 +68,7 @@ function Singup() {
           <div className="auth-tab active">Kayıt Ol</div>
         </div>
 
-        <form onSubmit={handleSingup}>
+        <form onSubmit={handleSignup}>
           <div className="input-group">
             <label>AD SOYAD</label>
             <input
@@ -120,4 +120,4 @@ function Singup() {
   );
 }
 
-export default Singup;
+export default Signup;

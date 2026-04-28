@@ -19,7 +19,7 @@ function Login() {
       if (res.ok) {
         localStorage.setItem("token", data.access_token);
         localStorage.setItem("userName", data.full_name);
-        navigate("/dashboard"); 
+        navigate("/dashboard");
       } else {
         alert(data.detail);
       }
@@ -32,35 +32,35 @@ function Login() {
     <div className="auth-container">
       <div className="auth-logo-section">
         <div className="logo-icon">🛡️</div>
-        <h1 style={{margin: 0, letterSpacing: '2px'}}>DeepGuard</h1>
-        <p style={{color: 'var(--text-muted)', fontSize: '0.8rem'}}>DEEPFAKE TESPİT SİSTEMİ</p>
+        <h1 style={{ margin: 0, letterSpacing: '2px' }}>DeepGuard</h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>DEEPFAKE TESPİT SİSTEMİ</p>
       </div>
 
       <div className="auth-card">
         <div className="auth-tabs">
           <div className="auth-tab active">Giriş Yap</div>
-          <div className="auth-tab" onClick={() => navigate("/singup")}>Kayıt Ol</div>
+          <div className="auth-tab" onClick={() => navigate("/signup")}>Kayıt Ol</div>
         </div>
 
         <form onSubmit={handleLogin}>
           <div className="input-group">
             <label>E-POSTA</label>
-            <input 
-              type="email" 
-              placeholder="ornek@email.com" 
+            <input
+              type="email"
+              placeholder="ornek@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required 
+              required
             />
           </div>
           <div className="input-group">
             <label>ŞİFRE</label>
-            <input 
-              type="password" 
-              placeholder="••••••••" 
+            <input
+              type="password"
+              placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required 
+              required
             />
           </div>
           <button type="submit" className="primary-btn">Giriş Yap</button>
