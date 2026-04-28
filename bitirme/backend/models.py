@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, TIMESTAMP, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, TIMESTAMP, Text, Boolean
 from database import Base
 from datetime import datetime
 
@@ -28,3 +28,5 @@ class Analysis(Base):
     processing_time = Column(Float)            # İşlem süresi (sn)
     faces_detected = Column(Integer)           # Tespit edilen yüz sayısı
     model_version = Column(String(50))         # Kullanılan modelin versiyonu
+    is_deleted = Column(Boolean, default=False) # Silindi mi?
+    deleted_at = Column(TIMESTAMP, nullable=True) # Ne zaman silindi?
