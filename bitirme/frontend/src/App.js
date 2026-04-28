@@ -2,8 +2,9 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup"; 
 import Dashboard from "./pages/Dashboard";
-import AdminPanel from "./pages/AdminPanel"; // <-- BU SATIRI EKLE
-import "./App.css"; // Global stillerin her yerde geçerli olması için
+import AdminPanel from "./pages/AdminPanel";
+import About from "./pages/About"; 
+import "./App.css"; 
 
 function App() {
   return (
@@ -20,6 +21,9 @@ function App() {
         
         {/* Admin Yönetim Paneli */}
         <Route path="/admin-panel" element={<AdminPanel />} />
+        
+        {/* Hakkında Sayfası */}
+        <Route path="/about" element={<About />} />
         
         {/* Not: Upload ve Result rotaları Dashboard içine entegre edildiği için buradan kaldırıldı */}
       </Routes>

@@ -1,13 +1,14 @@
 // frontend/src/pages/Signup.js
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import "../App.css"; // Önceki mesajda verdiğim CSS dosyasını kullandığını varsayıyorum
+import "../App.css";
 
 function Signup() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const navigate = useNavigate();
 
   const handleSignup = async (e) => {
@@ -18,14 +19,9 @@ function Signup() {
       return;
     }
 
-    // --- SPLIT MANTIĞI BURADA ---
-    // Kullanıcı "Ahmet Yılmaz Ak" girerse:
-    // first_name: "Ahmet"
-    // last_name: "Yılmaz Ak" olur.
     const nameParts = fullName.trim().split(" ");
     const first_name = nameParts[0];
     const last_name = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-";
-    // Eğer soyadı girilmezse veritabanına "-" veya boşluk gider.
 
     const payload = {
       first_name: first_name,
@@ -44,8 +40,7 @@ function Signup() {
       const data = await res.json();
 
       if (res.ok) {
-        alert("Kayıt başarılı! Giriş yapabilirsiniz.");
-        navigate("/");
+        setShowSuccessModal(true);
       } else {
         alert("Hata: " + (data.detail || "Kayıt başarısız"));
       }
@@ -116,6 +111,29 @@ function Signup() {
           <button type="submit" className="primary-btn">Kayıt Ol</button>
         </form>
       </div>
+
+      {/* BAŞARI MODALI */}
+      {showSuccessModal && (
+        <div className="modal-overlay">
+          <div className="modal-content glass-modal">
+            <div style={{ fontSize: '3.5rem', marginBottom: '15px' }}>🎉</div>
+            <h3 style={{ color: '#4ade80' }}>Kayıt Başarılı!</h3>
+            <p style={{ marginTop: '15px', color: 'var(--text-muted)', fontSize: '1.1rem' }}>
+              Hesabınız başarıyla oluşturuldu. Şimdi giriş yaparak sistemi kullanmaya başlayabilirsiniz.
+            </p>
+            
+            <div style={{ marginTop: '30px' }}>
+              <button 
+                className="primary-btn" 
+                style={{ background: '#4ade80', border: 'none', width: '150px' }}
+                onClick={() => navigate("/")}
+              >
+                Giriş Yap
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

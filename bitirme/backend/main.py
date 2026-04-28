@@ -149,6 +149,20 @@ async def make_admin(user_id: int, admin_data: dict = Depends(admin_required), d
     db.commit()
     return {"message": f"{user.first_name} {user.last_name} artık bir admin."}
 
+@app.delete("/admin/users/{user_id}")
+async def delete_user(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Belirtilen kullanıcıyı ve ona ait analizleri sistemden tamamen siler"""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    
+    # Kullanıcıya bağlı analizleri de silmek iyi bir pratiktir (cascade silme yoksa)
+    db.query(models.Analysis).filter(models.Analysis.user_id == user_id).delete()
+    
+    db.delete(user)
+    db.commit()
+    return {"message": f"{user.first_name} {user.last_name} sistemden silindi."}
+
 @app.post("/admin/users")
 async def admin_create_user(user: UserCreate, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
     """Admin tarafından yeni kullanıcı oluşturma"""

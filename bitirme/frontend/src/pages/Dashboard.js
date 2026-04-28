@@ -172,7 +172,7 @@ function Dashboard() {
           )}
 
           <div className="menu-item">⚙️ Ayarlar</div>
-          <div className="menu-item">ℹ️ Hakkında</div>
+          <div className="menu-item" onClick={() => navigate("/about")}>ℹ️ Hakkında</div>
         </div>
       </div>
 

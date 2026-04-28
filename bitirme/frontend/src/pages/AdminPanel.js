@@ -15,6 +15,9 @@ function AdminPanel() {
   const [loading, setLoading] = useState(true);
   
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
   
   const userRole = localStorage.getItem("userRole");
@@ -25,6 +28,37 @@ function AdminPanel() {
     setShowAdminModal(true);
   };
 
+  const openDeleteModal = (user) => {
+    setSelectedUser(user);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDeleteUser = async () => {
+    if (!selectedUser) return;
+    
+    const token = localStorage.getItem("token");
+    try {
+      await axios.delete(`http://localhost:8000/admin/users/${selectedUser.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} sistemden başarıyla silindi.`);
+      setShowDeleteModal(false);
+      setShowSuccessModal(true);
+      
+      // Veriyi yenile
+      const [usersRes, statsRes, analysesRes] = await Promise.all([
+        axios.get("http://localhost:8000/admin/users", { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get("http://localhost:8000/admin/stats", { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get("http://localhost:8000/admin/analyses", { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+      setUsers(usersRes.data);
+      setStats(statsRes.data);
+      setAnalyses(analysesRes.data);
+    } catch (err) {
+      alert("Silme işlemi sırasında bir hata oluştu.");
+    }
+  };
+
   const confirmMakeAdmin = async () => {
     if (!selectedUser) return;
     
@@ -33,8 +67,9 @@ function AdminPanel() {
       await axios.patch(`http://localhost:8000/admin/users/${selectedUser.id}/make-admin`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      alert("Kullanıcı başarıyla admin yapıldı.");
+      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} artık bir yönetici.`);
       setShowAdminModal(false);
+      setShowSuccessModal(true);
       
       // Veriyi yenile
       const [usersRes, statsRes, analysesRes] = await Promise.all([
@@ -106,6 +141,7 @@ function AdminPanel() {
           <p className="sidebar-label" style={{marginTop: '30px'}}>SİSTEM</p>
           <div className="menu-item">⚙️ Sistem Ayarları</div>
           <div className="menu-item">📊 Sunucu Durumu</div>
+          <div className="menu-item" onClick={() => navigate("/about")}>ℹ️ Hakkında</div>
         </div>
       </div>
 
@@ -206,6 +242,7 @@ function AdminPanel() {
                                     </td>
                                     <td style={{ padding: '15px' }}>
                                         {u.role !== 'admin' && (
+                                          <div style={{ display: 'flex', gap: '8px' }}>
                                             <button 
                                                 className="primary-btn" 
                                                 style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem' }}
@@ -213,6 +250,14 @@ function AdminPanel() {
                                             >
                                                 Admin Yap
                                             </button>
+                                            <button 
+                                                className="primary-btn" 
+                                                style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem', background: '#b91c1c' }}
+                                                onClick={() => openDeleteModal(u)}
+                                            >
+                                                Sil
+                                            </button>
+                                          </div>
                                         )}
                                     </td>
                                 </tr>
@@ -273,17 +318,7 @@ function AdminPanel() {
       {/* YETKİ ONAY MODAL (ÖZEL TASARIM) */}
       {showAdminModal && selectedUser && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ 
-            width: '450px', 
-            height: 'auto', 
-            minHeight: '300px', 
-            textAlign: 'center', 
-            padding: '40px',
-            borderRadius: '24px',
-            border: '1px solid rgba(248, 113, 113, 0.3)',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
-            animation: 'fadeIn 0.3s ease'
-          }}>
+          <div className="modal-content glass-modal">
             <div style={{ fontSize: '3rem', marginBottom: '15px' }}>🔑</div>
             <h3 style={{ color: '#f87171' }}>Yetki Değişikliği</h3>
             <p style={{ marginTop: '15px', color: 'var(--text-muted)' }}>
@@ -304,6 +339,60 @@ function AdminPanel() {
                 onClick={() => setShowAdminModal(false)}
               >
                 İptal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SİLME ONAY MODAL */}
+      {showDeleteModal && selectedUser && (
+        <div className="modal-overlay">
+          <div className="modal-content glass-modal">
+            <div style={{ fontSize: '3rem', marginBottom: '15px' }}>⚠️</div>
+            <h3 style={{ color: '#ef4444' }}>Kullanıcıyı Sil</h3>
+            <p style={{ marginTop: '15px', color: 'var(--text-muted)' }}>
+              <strong>{selectedUser.first_name} {selectedUser.last_name}</strong> isimli kullanıcıyı ve tüm analizlerini sistemden 
+              kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!
+            </p>
+            
+            <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
+              <button 
+                className="primary-btn" 
+                style={{ background: '#ef4444', border: 'none' }}
+                onClick={confirmDeleteUser}
+              >
+                Evet, Kalıcı Olarak Sil
+              </button>
+              <button 
+                className="primary-btn" 
+                style={{ background: '#374151', border: 'none' }}
+                onClick={() => setShowDeleteModal(false)}
+              >
+                İptal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BAŞARI BİLGİ MODAL */}
+      {showSuccessModal && (
+        <div className="modal-overlay">
+          <div className="modal-content glass-modal">
+            <div style={{ fontSize: '3.5rem', marginBottom: '15px' }}>✅</div>
+            <h3 style={{ color: '#4ade80' }}>Başarılı!</h3>
+            <p style={{ marginTop: '15px', color: 'var(--text-muted)', fontSize: '1.1rem' }}>
+              {successMessage}
+            </p>
+            
+            <div style={{ marginTop: '30px' }}>
+              <button 
+                className="primary-btn" 
+                style={{ background: '#4ade80', border: 'none', width: '150px' }}
+                onClick={() => setShowSuccessModal(false)}
+              >
+                Tamam
               </button>
             </div>
           </div>
