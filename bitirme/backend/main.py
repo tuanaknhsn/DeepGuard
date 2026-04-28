@@ -3,7 +3,11 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
+<<<<<<< HEAD
 from datetime import datetime, timedelta
+=======
+from sqlalchemy import func
+>>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
 
 import cv2
 import numpy as np
@@ -16,7 +20,7 @@ from database import engine, SessionLocal
 import models
 
 from model_utils import detector, predict_face, save_analysis
-from auth import router as auth_router, get_current_user_id
+from auth import router as auth_router, get_current_user_id, admin_required, UserCreate, pwd_context
 
 # --------------------
 # DB INIT
@@ -133,6 +137,124 @@ async def permanent_delete(analysis_id: int, user_id: int = Depends(get_current_
         db.delete(analysis)
         db.commit()
     return {"message": "Kalıcı olarak silindi."}
+
+# =====================================================
+# ADMIN ENDPOINTS
+# =====================================================
+
+@app.get("/admin/users")
+async def get_all_users(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Tüm kayıtlı kullanıcıları ve son analiz tarihlerini listeler (Sadece Admin)"""
+    results = db.query(
+        models.User,
+        func.max(models.Analysis.created_at).label("last_analysis")
+    ).outerjoin(models.Analysis).group_by(models.User.id).all()
+
+    return [
+        {
+            "id": u.id,
+            "first_name": u.first_name,
+            "last_name": u.last_name,
+            "email": u.email,
+            "role": u.role,
+            "created_at": u.created_at,
+            "last_analysis": last_analysis
+        } for u, last_analysis in results
+    ]
+
+@app.get("/admin/stats")
+async def get_admin_stats(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Sistem genelindeki istatistikleri döndürür"""
+    total_analyses = db.query(func.count(models.Analysis.id)).scalar()
+    
+    # En çok analiz yapan kişi
+    top_user_query = db.query(
+        models.User.first_name, 
+        models.User.last_name, 
+        func.count(models.Analysis.id).label("count")
+    ).join(models.Analysis).group_by(models.User.id).order_by(func.count(models.Analysis.id).desc()).first()
+    
+    top_user = f"{top_user_query[0]} {top_user_query[1]} ({top_user_query[2]})" if top_user_query else "Henüz yok"
+
+    # Grafik verisi: Aylık analiz sayıları
+    monthly_stats = db.query(
+        func.to_char(models.Analysis.created_at, 'Mon').label('month'),
+        func.count(models.Analysis.id).label('count')
+    ).group_by('month').all()
+    
+    # Veriyi frontend için uygun formata getiriyoruz
+    chart_data = [{"name": m, "analiz": c} for m, c in monthly_stats]
+
+    return {
+        "total_analyses": total_analyses,
+        "top_user": top_user,
+        "total_users": db.query(func.count(models.User.id)).scalar(),
+        "chart_data": chart_data
+    }
+
+@app.patch("/admin/users/{user_id}/make-admin")
+async def make_admin(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Belirtilen kullanıcıyı admin yapar"""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    
+    user.role = "admin"
+    db.commit()
+    return {"message": f"{user.first_name} {user.last_name} artık bir admin."}
+
+@app.delete("/admin/users/{user_id}")
+async def delete_user(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Belirtilen kullanıcıyı ve ona ait analizleri sistemden tamamen siler"""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    
+    # Kullanıcıya bağlı analizleri de silmek iyi bir pratiktir (cascade silme yoksa)
+    db.query(models.Analysis).filter(models.Analysis.user_id == user_id).delete()
+    
+    db.delete(user)
+    db.commit()
+    return {"message": f"{user.first_name} {user.last_name} sistemden silindi."}
+
+@app.post("/admin/users")
+async def admin_create_user(user: UserCreate, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Admin tarafından yeni kullanıcı oluşturma"""
+    existing_user = db.query(models.User).filter(models.User.email == user.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Bu e-posta zaten kayıtlı")
+
+    hashed_password = pwd_context.hash(user.password)
+    new_user = models.User(
+        first_name=user.first_name,
+        last_name=user.last_name,
+        email=user.email,
+        password_hash=hashed_password,
+        role="user"
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return {"message": "Kullanıcı başarıyla oluşturuldu", "user_id": new_user.id}
+
+@app.get("/admin/analyses")
+async def get_all_analyses(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Sistemdeki tüm analizleri listeler (Sadece Admin)"""
+    results = db.query(models.Analysis, models.User).join(models.User).order_by(models.Analysis.created_at.desc()).all()
+    
+    return [
+        {
+            "id": a.id,
+            "result": a.result,
+            "confidence_score": a.confidence_score,
+            "created_at": a.created_at,
+            "file_path": a.file_path,
+            "user_name": f"{u.first_name} {u.last_name}",
+            "user_email": u.email,
+            "faces_detected": a.faces_detected,
+            "processing_time": a.processing_time
+        } for a, u in results
+    ]
 
 # =====================================================
 # IMAGE ANALYSIS
