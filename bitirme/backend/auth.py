@@ -66,7 +66,7 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
 
     expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     token = jwt.encode(
-        {"sub": str(db_user.id), "exp": expire},
+        {"sub": str(db_user.id), "role": db_user.role, "exp": expire},
         SECRET_KEY,
         algorithm=ALGORITHM
     )
@@ -75,7 +75,8 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
         "access_token": token,
         "token_type": "bearer",
         "user_id": db_user.id,
-        "full_name": f"{db_user.first_name} {db_user.last_name}"
+        "full_name": f"{db_user.first_name} {db_user.last_name}",
+        "role": db_user.role
     }
 
 # --- JWT TOKEN ÇÖZÜCÜ ---
@@ -89,4 +90,20 @@ def get_current_user_id(authorization: str = Header(...)):
         return int(user_id)
     except Exception as e:
         print(f"Auth Hatası: {e}")
+        raise HTTPException(status_code=401, detail="Yetkilendirme hatası")
+
+# --- ADMIN KONTROLÜ (DEPENDENCY) ---
+def admin_required(authorization: str = Header(...)):
+    try:
+        token = authorization.split(" ")[1]
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        role = payload.get("role")
+
+        if role != "admin":
+            raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok. Admin olmanız gerekiyor.")
+        
+        return payload
+    except Exception as e:
+        if isinstance(e, HTTPException):
+            raise e
         raise HTTPException(status_code=401, detail="Yetkilendirme hatası")

@@ -19,6 +19,7 @@ function Login() {
       if (res.ok) {
         localStorage.setItem("token", data.access_token);
         localStorage.setItem("userName", data.full_name);
+        localStorage.setItem("userRole", data.role); // <-- BU SATIRI EKLE
         navigate("/dashboard");
       } else {
         alert(data.detail);

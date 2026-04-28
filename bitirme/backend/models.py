@@ -10,6 +10,7 @@ class User(Base):
     last_name = Column(String(100))
     email = Column(String(255), unique=True, nullable=False)
     password_hash = Column(Text, nullable=False)
+    role = Column(String(50), default="user") # Yeni admin/user ayrımı için
     created_at = Column(TIMESTAMP, default=datetime.utcnow)
 
 
