@@ -29,7 +29,7 @@ function ForgotPassword() {
             const data = await res.json();
 
             if (res.ok) {
-                alert(lang === 'tr' ? "Şifreniz başarıyla değiştirildi! Giriş yapabilirsiniz." : "Password changed successfully! You can now login.");
+                alert(t.success_pass);
                 navigate("/");
             } else {
                 alert((lang === 'tr' ? "Hata: " : "Error: ") + (data.detail || t.server_error));
@@ -52,10 +52,10 @@ function ForgotPassword() {
 
                 <form onSubmit={handleReset}>
                     <div className="input-group">
-                        <label>{lang === 'tr' ? 'E-POSTA ADRESİNİZ' : 'YOUR EMAIL ADDRESS'}</label>
+                        <label>{t.email}</label>
                         <input
                             type="email"
-                            placeholder="ornek@email.com"
+                            placeholder={t.email_placeholder}
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             required

@@ -3,11 +3,8 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
-<<<<<<< HEAD
 from datetime import datetime, timedelta
-=======
 from sqlalchemy import func
->>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
 
 import cv2
 import numpy as np

@@ -1,9 +1,13 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import Sidebar from "./Sidebar";
+import { translations } from "../translations";
 import "../App.css";
 
 function About() {
   const navigate = useNavigate();
+  const lang = localStorage.getItem("lang") || "tr";
+  const t = translations[lang];
   const userRole = localStorage.getItem("userRole");
 
   const techStack = [
@@ -29,31 +33,11 @@ function About() {
   return (
     <div className="dashboard-layout">
       {/* SIDEBAR */}
-      <div className="sidebar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '40px' }}>
-          <div className="logo-icon" style={{ width: '25px', height: '25px', fontSize: '0.8rem' }}>🛡️</div>
-          <span style={{ fontWeight: 'bold', letterSpacing: '1px' }}>DeepGuard</span>
-        </div>
-        <div className="sidebar-menu">
-          <p className="sidebar-label">ANA MENÜ</p>
-          <div className="menu-item" onClick={() => navigate("/dashboard")}>🔍 Analiz</div>
-          <div className="menu-item" onClick={() => navigate("/dashboard")}>📊 Geçmiş</div>
-          <p className="sidebar-label" style={{ marginTop: '30px' }}>SİSTEM</p>
-          
-          {userRole === 'admin' && (
-            <div
-              className="menu-item"
-              style={{ color: '#f87171', fontWeight: 'bold', border: '1px solid #f87171', borderRadius: '8px', padding: '10px' }}
-              onClick={() => navigate("/admin-panel")}
-            >
-              🛡️ Yönetim Paneli
-            </div>
-          )}
-          
-          <div className="menu-item">⚙️ Ayarlar</div>
-          <div className="menu-item active">ℹ️ Hakkında</div>
-        </div>
-      </div>
+      <Sidebar 
+        activeTab="about" 
+        userRole={userRole} 
+        t={t} 
+      />
 
       <div className="main-content">
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>

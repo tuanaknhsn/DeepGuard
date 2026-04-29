@@ -27,11 +27,8 @@ function Login() {
       if (res.ok) {
         localStorage.setItem("token", data.access_token);
         localStorage.setItem("userName", data.full_name);
-<<<<<<< HEAD
         localStorage.setItem("email", data.email);
-=======
-        localStorage.setItem("userRole", data.role); // <-- BU SATIRI EKLE
->>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
+        localStorage.setItem("userRole", data.role);
         navigate("/dashboard");
       } else {
         alert(data.detail || t.auth_error);

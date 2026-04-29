@@ -33,17 +33,12 @@ function App() {
 
         {/* Tüm analiz, geçmiş ve sonuç işlemlerinin yapıldığı ana panel */}
         <Route path="/dashboard" element={<Dashboard />} />
-<<<<<<< HEAD
-
-=======
-        
         {/* Admin Yönetim Paneli */}
         <Route path="/admin-panel" element={<AdminPanel />} />
         
         {/* Hakkında Sayfası */}
         <Route path="/about" element={<About />} />
         
->>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
         {/* Not: Upload ve Result rotaları Dashboard içine entegre edildiği için buradan kaldırıldı */}
       </Routes>
     </Router>

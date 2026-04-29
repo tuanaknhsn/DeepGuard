@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-<<<<<<< HEAD
 import { translations } from "../translations";
-=======
->>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
 import "../App.css";
 
 function Signup() {
@@ -11,7 +8,7 @@ function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
+
   const navigate = useNavigate();
   const lang = localStorage.getItem("lang") || "tr";
   const t = translations[lang];
@@ -36,10 +33,7 @@ function Signup() {
       return;
     }
 
-<<<<<<< HEAD
     // --- SPLIT MANTIĞI BURADA ---
-=======
->>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
     const nameParts = fullName.trim().split(" ");
     const first_name = nameParts[0];
     const last_name = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-";
@@ -61,12 +55,7 @@ function Signup() {
       const data = await res.json();
 
       if (res.ok) {
-<<<<<<< HEAD
-        alert(t.signup_success);
         navigate("/");
-=======
-        setShowSuccessModal(true);
->>>>>>> f6f91125155331b7305a3cfabb0004abef477c3a
       } else {
         alert(data.detail || t.server_error);
       }
@@ -155,28 +144,7 @@ function Signup() {
         </form>
       </div>
 
-      {/* BAŞARI MODALI */}
-      {showSuccessModal && (
-        <div className="modal-overlay">
-          <div className="modal-content glass-modal">
-            <div style={{ fontSize: '3.5rem', marginBottom: '15px' }}>🎉</div>
-            <h3 style={{ color: '#4ade80' }}>Kayıt Başarılı!</h3>
-            <p style={{ marginTop: '15px', color: 'var(--text-muted)', fontSize: '1.1rem' }}>
-              Hesabınız başarıyla oluşturuldu. Şimdi giriş yaparak sistemi kullanmaya başlayabilirsiniz.
-            </p>
 
-            <div style={{ marginTop: '30px' }}>
-              <button
-                className="primary-btn"
-                style={{ background: '#4ade80', border: 'none', width: '150px' }}
-                onClick={() => navigate("/")}
-              >
-                Giriş Yap
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
