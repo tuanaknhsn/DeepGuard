@@ -4,43 +4,77 @@ import { translations } from "../translations";
 import "../App.css";
 
 function Signup() {
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
   const navigate = useNavigate();
   const lang = localStorage.getItem("lang") || "tr";
   const t = translations[lang];
 
+  const getStrengthInfo = () => {
+    if (!password) return { width: '0%', color: '#1a1f26', label: '' };
+    
+    const hasUpper = /[A-Z]/.test(password);
+    const hasSymbol = /[.,!@#$%^&*()_+|~=`{}[:";'<>?]/.test(password);
+    const isLongEnough = password.length >= 8;
+
+    if (!isLongEnough) {
+      return { width: '33%', color: '#ef4444', label: t.weak };
+    }
+    
+    if (isLongEnough && (hasUpper && hasSymbol)) {
+      return { width: '100%', color: '#22c55e', label: t.strong };
+    }
+
+    if (isLongEnough && (hasUpper || hasSymbol)) {
+      return { width: '66%', color: '#f59e0b', label: t.medium };
+    }
+
+    return { width: '33%', color: '#ef4444', label: t.weak };
+  };
+
   const handleSignup = async (e) => {
     e.preventDefault();
+    setErrorMessage("");
+
+    if (!firstName.trim() || !lastName.trim()) {
+      setErrorMessage(t.name_error);
+      return;
+    }
+
+    // İsim/Soyisim Regex: Türkçe karakterler ve boşluk destekli
+    const nameRegex = /^[a-zA-ZğüşıöçĞÜŞİÖÇ\s]+$/;
+    if (!nameRegex.test(firstName) || !nameRegex.test(lastName)) {
+      setErrorMessage(t.name_format_error);
+      return;
+    }
 
     // 1. BASİT FORMAT KONTROLÜ (Regex)
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      alert(t.invalid_email);
+      setErrorMessage(t.invalid_email);
       return;
     }
 
-    if (password.length < 6) {
-      alert(t.pass_short);
+    // Şifre karmaşıklığı kontrolü (8 karakter, 1 büyük harf (Türkçe dahil), 1 sembol)
+    const passRegex = /^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:";'<>?]).{8,}$/;
+    if (!passRegex.test(password)) {
+      setErrorMessage(t.pass_short);
       return;
     }
 
     if (password !== confirmPassword) {
-      alert(t.pass_mismatch);
+      setErrorMessage(t.pass_mismatch);
       return;
     }
 
-    // --- SPLIT MANTIĞI BURADA ---
-    const nameParts = fullName.trim().split(" ");
-    const first_name = nameParts[0];
-    const last_name = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-";
-
     const payload = {
-      first_name: first_name,
-      last_name: last_name,
+      first_name: firstName,
+      last_name: lastName,
       email: email,
       password: password
     };
@@ -57,10 +91,20 @@ function Signup() {
       if (res.ok) {
         navigate("/");
       } else {
-        alert(data.detail || t.server_error);
+        // Backend'den gelen e-posta kayıtlı hatasını yakalıyoruz
+        const collisionMsgs = [
+          "Bu e-posta adresi ile zaten bir hesap oluşturulmuş",
+          "Bu e-posta zaten kayıtlı"
+        ];
+        
+        if (collisionMsgs.includes(data.detail)) {
+          setErrorMessage(t.email_in_use);
+        } else {
+          setErrorMessage(data.detail || t.server_error);
+        }
       }
     } catch (error) {
-      alert(t.server_error);
+      setErrorMessage(t.server_error);
     }
   };
 
@@ -79,15 +123,41 @@ function Signup() {
         </div>
 
         <form onSubmit={handleSignup}>
-          <div className="input-group">
-            <label>{t.full_name}</label>
-            <input
-              type="text"
-              placeholder={t.full_name_placeholder}
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
+          {errorMessage && (
+            <div className="auth-error-msg" style={{
+              background: 'rgba(239, 68, 68, 0.1)',
+              color: '#ef4444',
+              padding: '10px',
+              borderRadius: '8px',
+              fontSize: '0.85rem',
+              marginBottom: '15px',
+              textAlign: 'center',
+              border: '1px solid rgba(239, 68, 68, 0.2)',
+              animation: 'shake 0.5s ease-in-out'
+            }}>
+              {errorMessage}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '15px' }}>
+            <div className="input-group" style={{ flex: 1 }}>
+              <label>{t.first_name}</label>
+              <input
+                type="text"
+                placeholder={t.first_name_placeholder}
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+              />
+            </div>
+            <div className="input-group" style={{ flex: 1 }}>
+              <label>{t.last_name}</label>
+              <input
+                type="text"
+                placeholder={t.last_name_placeholder}
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="input-group">
@@ -111,6 +181,23 @@ function Signup() {
               required
             />
           </div>
+
+          {password && (
+            <div style={{ marginBottom: '20px', marginTop: '-15px' }}>
+              <div className="strength-bar-container">
+                <div 
+                  className="strength-bar" 
+                  style={{ 
+                    width: getStrengthInfo().width, 
+                    backgroundColor: getStrengthInfo().color 
+                  }} 
+                />
+              </div>
+              <div className="strength-text" style={{ color: getStrengthInfo().color }}>
+                {getStrengthInfo().label}
+              </div>
+            </div>
+          )}
 
           <div className="input-group">
             <label>{t.confirm_password}</label>
@@ -143,9 +230,8 @@ function Signup() {
           </div>
         </form>
       </div>
-
-
     </div>
+
   );
 }
 

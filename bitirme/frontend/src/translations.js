@@ -10,11 +10,18 @@ export const translations = {
         password: "ŞİFRE",
         forgot_password: "Şifremi Unuttum",
         full_name: "AD SOYAD",
+        first_name: "AD",
+        last_name: "SOYAD",
         confirm_password: "ŞİFRE TEKRAR",
         back: "Vazgeç",
         reset_pass_title: "Yeni Şifre Belirle",
         update_pass: "Şifreyi Güncelle",
         email_placeholder: "ornek@email.com",
+        first_name_placeholder: "Adınızı girin",
+        last_name_placeholder: "Soyadınızı girin",
+        name_error: "Ad ve Soyad alanları boş bırakılamaz!",
+        name_format_error: "Ad ve Soyad sadece harf ve boşluk içermelidir!",
+        email_in_use: "Bu e-posta kullanımda, lütfen farklı bir adres deneyin",
 
         // Sidebar
         main_menu: "ANA MENÜ",
@@ -66,11 +73,14 @@ export const translations = {
         yes_confirm: "Evet, Onayla",
         cancel: "İptal",
         invalid_email: "Lütfen geçerli bir e-posta adresi girin!",
-        pass_short: "Şifre en az 6 karakter olmalıdır!",
+        pass_short: "Şifreniz en az 8 karakter, bir büyük harf ve bir sembol içermelidir!",
         signup_success: "Kayıt başarılı! Giriş yapabilirsiniz.",
         full_name_placeholder: "Adınızı ve soyadınızı girin",
-        min_6_chars: "En az 6 karakter",
-        repeat_password: "Şifrenizi tekrar girin"
+        min_6_chars: "En az 8 karakter",
+        repeat_password: "Şifrenizi tekrar girin",
+        weak: "Zayıf",
+        medium: "Orta",
+        strong: "Güçlü"
     },
     en: {
         // Auth & Common
@@ -82,11 +92,18 @@ export const translations = {
         password: "PASSWORD",
         forgot_password: "Forgot Password?",
         full_name: "FULL NAME",
+        first_name: "FIRST NAME",
+        last_name: "LAST NAME",
         confirm_password: "CONFIRM PASSWORD",
         back: "Cancel",
         reset_pass_title: "Reset Password",
         update_pass: "Update Password",
         email_placeholder: "example@email.com",
+        first_name_placeholder: "Enter your first name",
+        last_name_placeholder: "Enter your last name",
+        name_error: "First Name and Last Name cannot be empty!",
+        name_format_error: "First and Last Name should only contain letters and spaces!",
+        email_in_use: "This email is in use, please try a different address",
 
         // Sidebar
         main_menu: "MAIN MENU",
@@ -138,10 +155,13 @@ export const translations = {
         yes_confirm: "Yes, Confirm",
         cancel: "Cancel",
         invalid_email: "Please enter a valid email address!",
-        pass_short: "Password must be at least 6 characters!",
+        pass_short: "Your password must be at least 8 characters, and include one uppercase letter and one symbol!",
         signup_success: "Signup successful! You can now login.",
         full_name_placeholder: "Enter your full name",
-        min_6_chars: "At least 6 characters",
-        repeat_password: "Repeat your password"
+        min_6_chars: "At least 8 characters",
+        repeat_password: "Repeat your password",
+        weak: "Weak",
+        medium: "Medium",
+        strong: "Strong"
     }
 };

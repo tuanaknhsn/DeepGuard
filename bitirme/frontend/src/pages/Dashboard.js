@@ -26,7 +26,15 @@ function Dashboard() {
   const [deletedHistory, setDeletedHistory] = useState([]);
   const [isTimingOut, setIsTimingOut] = useState(false);
   const [notification, setNotification] = useState({ message: "", type: "", visible: false });
-  const [confirmModal, setConfirmModal] = useState({ visible: false, message: "", onConfirm: null });
+  const [confirmModal, setConfirmModal] = useState({ 
+    visible: false, 
+    title: "", 
+    message: "", 
+    confirmText: "", 
+    cancelText: "", 
+    onConfirm: null,
+    isDanger: false
+  });
   const [lang, setLang] = useState(localStorage.getItem("lang") || "tr");
   const t = translations[lang];
 
@@ -94,8 +102,38 @@ function Dashboard() {
     }, 3000);
   };
 
+  const getStrengthInfo = (pass) => {
+    if (!pass) return { width: '0%', color: '#1a1f26', label: '' };
+    
+    const hasUpper = /[A-Z]/.test(pass);
+    const hasSymbol = /[.,!@#$%^&*()_+|~=`{}[:";'<>?]/.test(pass);
+    const isLongEnough = pass.length >= 8;
+
+    if (!isLongEnough) {
+      return { width: '33%', color: '#ef4444', label: t.weak };
+    }
+    
+    if (isLongEnough && (hasUpper && hasSymbol)) {
+      return { width: '100%', color: '#22c55e', label: t.strong };
+    }
+
+    if (isLongEnough && (hasUpper || hasSymbol)) {
+      return { width: '66%', color: '#f59e0b', label: t.medium };
+    }
+
+    return { width: '33%', color: '#ef4444', label: t.weak };
+  };
+
   const handlePasswordUpdate = async (e) => {
     e.preventDefault();
+    
+    // Şifre karmaşıklığı kontrolü (8 karakter, 1 büyük harf (Türkçe dahil), 1 sembol)
+    const passRegex = /^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:";'<>?]).{8,}$/;
+    if (!passRegex.test(passwords.new)) {
+      showNotification(t.pass_short, "error");
+      return;
+    }
+
     if (passwords.new !== passwords.confirm) {
       showNotification(t.pass_mismatch, "error");
       return;
@@ -180,9 +218,18 @@ function Dashboard() {
       return;
     }
 
+    const item = history.find(h => h.id === id) || (analysisResult?.id === id ? analysisResult : null);
+    const fileName = item?.file_path?.split(/[\\/]/).pop() || "Analiz Dosyası";
+
     setConfirmModal({
       visible: true,
-      message: t.confirm_delete,
+      title: lang === 'tr' ? "Analizi Sil" : "Delete Analysis",
+      message: lang === 'tr' 
+        ? `Bu analiz kaydını çöp kutusuna taşımak istediğinize emin misiniz?\n(${fileName})`
+        : `Are you sure you want to move this analysis record to trash?\n(${fileName})`,
+      confirmText: lang === 'tr' ? "Evet, Sil" : "Yes, Delete",
+      cancelText: lang === 'tr' ? "Vazgeç" : "Cancel",
+      isDanger: true,
       onConfirm: async () => {
         const token = localStorage.getItem("token");
         try {
@@ -200,9 +247,18 @@ function Dashboard() {
   };
 
   const handlePermanentDelete = async (id) => {
+    const item = deletedHistory.find(h => h.id === id);
+    const fileName = item?.file_path?.split(/[\\/]/).pop() || "Analiz Dosyası";
+
     setConfirmModal({
       visible: true,
-      message: t.confirm_perm_delete,
+      title: lang === 'tr' ? "Kalıcı Olarak Sil" : "Permanently Delete",
+      message: lang === 'tr' 
+        ? `Bu analiz kaydını KALICI olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!\n(${fileName})`
+        : `Are you sure you want to PERMANENTLY delete this analysis? This action cannot be undone!\n(${fileName})`,
+      confirmText: lang === 'tr' ? "Evet, Kalıcı Sil" : "Yes, Delete Permanently",
+      cancelText: lang === 'tr' ? "Vazgeç" : "Cancel",
+      isDanger: true,
       onConfirm: async () => {
         const token = localStorage.getItem("token");
         try {
@@ -219,9 +275,18 @@ function Dashboard() {
   };
 
   const handleRestore = async (id) => {
+    const item = deletedHistory.find(h => h.id === id);
+    const fileName = item?.file_path?.split(/[\\/]/).pop() || "Analiz Dosyası";
+
     setConfirmModal({
       visible: true,
-      message: t.confirm_restore,
+      title: lang === 'tr' ? "Analizi Geri Yükle" : "Restore Analysis",
+      message: lang === 'tr' 
+        ? `Bu analizi geri yüklemek istiyor musunuz?\n(${fileName})`
+        : `Do you want to restore this analysis?\n(${fileName})`,
+      confirmText: lang === 'tr' ? "Geri Yükle" : "Restore",
+      cancelText: lang === 'tr' ? "Vazgeç" : "Cancel",
+      isDanger: false,
       onConfirm: async () => {
         const token = localStorage.getItem("token");
         try {
@@ -248,14 +313,20 @@ function Dashboard() {
     const rawPath = data.file_path || "";
     const fileName = rawPath.split(/[\\/]/).pop() || "Analiz_Edilen_Dosya";
 
-    doc.setFont("helvetica", "bold");
+    // PDF Oluşturma (Türkçe Karakter Desteği için Courier/Helvetica ayarları)
+    doc.setFont("courier", "bold");
     doc.setFontSize(22);
     doc.setTextColor(99, 102, 241);
-    doc.text(`${t.brand} ${lang === 'tr' ? 'Analiz Raporu' : 'Analysis Report'}`, 105, 20, { align: "center" });
+    
+    // Başlıkta Türkçe karakterlerin düzgün çıkması için
+    const title = `${t.brand} ${lang === 'tr' ? 'Analiz Raporu' : 'Analysis Report'}`;
+    doc.text(title, 105, 20, { align: "center" });
+    
     doc.setFontSize(10);
     doc.setTextColor(100);
+    doc.setFont("courier", "normal");
     doc.text(`${lang === 'tr' ? 'Analiz Tarihi' : 'Analysis Date'}: ${date}`, 105, 28, { align: "center" });
-
+ 
     autoTable(doc, {
       startY: 35,
       head: [[lang === 'tr' ? 'Kategori' : 'Category', lang === 'tr' ? 'Analiz Detaylari' : 'Analysis Details']],
@@ -266,16 +337,17 @@ function Dashboard() {
         [lang === 'tr' ? 'Tespit Edilen Yuz Sayisi' : 'Detected Faces', data.faces_detected || '1'],
         [lang === 'tr' ? 'Islem Suresi' : 'Processing Time', data.processing_time ? `${data.processing_time} sn` : '0.85 sn'],
         [lang === 'tr' ? 'Sonuc Karari' : 'Result Decision', prediction],
-        [t.confidence, `%${scoreText}`],
+        [lang === 'tr' ? 'Güven Skoru' : 'Confidence Score', `%${scoreText}`],
       ],
       theme: 'grid',
-      headStyles: { fillColor: [99, 102, 241] },
-      styles: { font: "helvetica", fontSize: 10 }
+      headStyles: { fillColor: [99, 102, 241], font: "courier" },
+      styles: { font: "courier", fontSize: 10, fontStyle: 'normal' },
+      columnStyles: { 0: { fontStyle: 'bold' } }
     });
-
+ 
     doc.setFontSize(8);
     doc.setTextColor(150);
-    doc.text(lang === 'tr' ? "Bu rapor DeepGuard Yapay Zeka Tespit Sistemi tarafindan otomatik olarak olusturulmustur." : "This report was automatically generated by DeepGuard AI Detection System.", 105, 285, { align: "center" });
+    doc.text(lang === 'tr' ? "Bu rapor DeepGuard Yapay Zeka Tespit Sistemi tarafından otomatik olarak oluşturulmuştur." : "This report was automatically generated by DeepGuard AI Detection System.", 105, 285, { align: "center" });
 
     const blobUrl = doc.output("bloburl");
     setReportData({ url: blobUrl, doc: doc, filename: `DeepGuard_Rapor_${fileName.split('.')[0]}.pdf` });
@@ -355,86 +427,112 @@ function Dashboard() {
         </div>
       )}
 
-      {/* ÖZEL ONAY MODALI (Görseldeki tam boyut ve stil) */}
+      {/* ÖZEL ONAY MODALI */}
       {confirmModal.visible && (
-        <div className="modal-overlay" style={{ zIndex: 40000, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(10px)' }}>
-          <div className="modal-content" style={{
-            maxWidth: '420px',
+        <div className="modal-overlay" style={{ 
+          zIndex: 40000, 
+          background: 'rgba(0,0,0,0.4)', 
+          backdropFilter: 'blur(15px)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <div style={{
+            maxWidth: '400px',
             width: '90%',
-            padding: '45px 35px',
+            height: 'auto',
+            padding: '35px',
             textAlign: 'center',
-            background: '#232333', // Görseldeki koyu arka plan tonu
-            border: '1px solid rgba(255,255,255,0.05)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
-            borderRadius: '24px',
+            background: 'rgba(21, 21, 33, 0.98)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.9)',
+            borderRadius: '30px',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center'
+            alignItems: 'center',
+            animation: 'modalFadeIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
-            <h3 style={{
-              color: '#ff6b6b', // Görseldeki somon/kırmızı tonu
-              margin: '0 0 15px 0',
-              fontSize: '1.4rem',
-              fontWeight: '700'
+            <div style={{
+              width: '55px',
+              height: '55px',
+              borderRadius: '18px',
+              background: confirmModal.isDanger ? 'rgba(239, 68, 68, 0.15)' : 'rgba(99, 102, 241, 0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.6rem',
+              marginBottom: '20px',
+              color: confirmModal.isDanger ? '#ef4444' : '#6366f1',
+              border: `1px solid ${confirmModal.isDanger ? 'rgba(239, 68, 68, 0.25)' : 'rgba(99, 102, 241, 0.25)'}`
             }}>
-              İşlem Onayı
+              {confirmModal.isDanger ? '🗑️' : '🔄'}
+            </div>
+
+            <h3 style={{
+              color: '#ffffff',
+              margin: '0 0 10px 0',
+              fontSize: '1.4rem',
+              fontWeight: '800',
+              letterSpacing: '-0.5px'
+            }}>
+              {confirmModal.title}
             </h3>
 
             <p style={{
-              color: '#cbd5e1',
+              color: 'var(--text-muted)',
               fontSize: '0.95rem',
-              lineHeight: '1.6',
+              lineHeight: '1.5',
               margin: '0 0 30px 0',
-              fontWeight: '400'
+              fontWeight: '400',
+              whiteSpace: 'pre-wrap'
             }}>
               {confirmModal.message}
             </p>
 
             <div style={{
               display: 'flex',
-              gap: '15px',
+              gap: '12px',
               justifyContent: 'center',
               width: '100%'
             }}>
               <button
-                className="primary-btn"
                 style={{
-                  background: '#ff6b6b',
-                  color: 'white',
-                  border: 'none',
+                  background: 'rgba(255,255,255,0.05)',
+                  color: '#94a3b8',
+                  border: '1px solid rgba(255,255,255,0.1)',
                   flex: 1,
-                  padding: '14px 0',
-                  borderRadius: '15px', // Görseldeki gibi daha yuvarlak
-                  fontSize: '1rem',
-                  fontWeight: '700',
+                  padding: '12px 0',
+                  borderRadius: '14px',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
                   cursor: 'pointer',
-                  transition: 'transform 0.2s'
-                }}
-                onClick={() => { confirmModal.onConfirm(); setConfirmModal({ ...confirmModal, visible: false }); }}
-                onMouseOver={(e) => e.target.style.transform = 'scale(1.02)'}
-                onMouseOut={(e) => e.target.style.transform = 'scale(1)'}
-              >
-                Evet, Onayla
-              </button>
-              <button
-                className="primary-btn"
-                style={{
-                  background: '#374151',
-                  color: 'white',
-                  border: 'none',
-                  flex: 1,
-                  padding: '14px 0',
-                  borderRadius: '15px',
-                  fontSize: '1rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  transition: 'transform 0.2s'
+                  transition: '0.2s'
                 }}
                 onClick={() => setConfirmModal({ ...confirmModal, visible: false })}
-                onMouseOver={(e) => e.target.style.transform = 'scale(1.02)'}
-                onMouseOut={(e) => e.target.style.transform = 'scale(1)'}
+                onMouseOver={(e) => { e.target.style.background = 'rgba(255,255,255,0.1)'; e.target.style.color = '#fff'; }}
+                onMouseOut={(e) => { e.target.style.background = 'rgba(255,255,255,0.05)'; e.target.style.color = '#94a3b8'; }}
               >
-                İptal
+                {confirmModal.cancelText}
+              </button>
+              <button
+                style={{
+                  background: confirmModal.isDanger ? '#ef4444' : '#6366f1',
+                  color: 'white',
+                  border: 'none',
+                  flex: 1.2,
+                  padding: '12px 0',
+                  borderRadius: '14px',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  transition: '0.2s',
+                  boxShadow: confirmModal.isDanger ? '0 8px 20px rgba(239, 68, 68, 0.3)' : '0 8px 20px rgba(99, 102, 241, 0.3)'
+                }}
+                onClick={() => { confirmModal.onConfirm(); setConfirmModal({ ...confirmModal, visible: false }); }}
+                onMouseOver={(e) => e.target.style.transform = 'translateY(-2px)'}
+                onMouseOut={(e) => e.target.style.transform = 'translateY(0)'}
+              >
+                {confirmModal.confirmText}
               </button>
             </div>
           </div>
@@ -626,6 +724,22 @@ function Dashboard() {
                         required
                         style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }}
                       />
+                      {passwords.new && (
+                        <div style={{ marginTop: '10px' }}>
+                          <div className="strength-bar-container" style={{ marginBottom: '5px' }}>
+                            <div 
+                              className="strength-bar" 
+                              style={{ 
+                                width: getStrengthInfo(passwords.new).width, 
+                                backgroundColor: getStrengthInfo(passwords.new).color 
+                              }} 
+                            />
+                          </div>
+                          <div className="strength-text" style={{ color: getStrengthInfo(passwords.new).color, fontSize: '0.65rem' }}>
+                            {getStrengthInfo(passwords.new).label}
+                          </div>
+                        </div>
+                      )}
                     </div>
                     <div className="input-group" style={{ margin: 0 }}>
                       <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.confirm_password}</label>

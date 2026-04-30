@@ -5,11 +5,13 @@ from passlib.context import CryptContext
 import jwt
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
+import re
 from database import SessionLocal
 from models import User
 
 router = APIRouter()
 
+# --- NOT: Sistem UTF-8 desteklemektedir (Türkçe karakterler dahil: ğ, ü, ş, ı, ö, ç) ---
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 SECRET_KEY = "supersecretkey" 
@@ -44,7 +46,7 @@ def get_current_user_id(authorization: str = Header(...)):
 class UserCreate(BaseModel):
     first_name: str
     last_name: str
-    email: EmailStr # str yerine EmailStr yaptık. Yanlış formatta istek bile atamazlar.
+    email: str # EmailStr UTF-8 karakterlere (ü, ş vb.) izin vermediği için str yaptık.
     password: str
 
 class UserLogin(BaseModel):
@@ -52,7 +54,7 @@ class UserLogin(BaseModel):
     password: str
 
 class PasswordReset(BaseModel):
-    email: EmailStr
+    email: str
     new_password: str
 
 class PasswordChange(BaseModel):
@@ -66,17 +68,25 @@ class PasswordChange(BaseModel):
 def signup(user: UserCreate, db: Session = Depends(get_db)):
     # 1. GERÇEK ALAN ADI VE FORMAT KONTROLÜ (DNS Kontrolü)
     try:
-        # Alan adının (gmail.com, outlook.com vb.) gerçekten var olduğunu kontrol eder
-        v = validate_email(user.email, check_deliverability=True)
-        valid_email = v.normalized # Hatalı büyük-küçük harfleri düzeltir (A@GmaİL.com -> a@gmail.com)
+        # allow_smtputf8=True: Yerel kısımda Türkçe karakterlere (ü, ö vb.) izin verir.
+        v = validate_email(user.email, check_deliverability=True, allow_smtputf8=True)
+        valid_email = v.normalized
     except EmailNotValidError as e:
         # Eğer e-posta formatı doğru olsa bile alan adı dünyada yoksa hata verir
         raise HTTPException(status_code=400, detail="Geçersiz e-posta uzantısı veya formatı.")
 
+    # 1.5 ŞİFRE KARMAŞIKLIĞI KONTROLÜ (En az 8 karakter, 1 büyük harf (Türkçe dahil), 1 sembol)
+    pass_regex = r"^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:\";'<>?]).{8,}$"
+    if not re.match(pass_regex, user.password):
+        raise HTTPException(
+            status_code=400, 
+            detail="Şifreniz en az 8 karakter, bir büyük harf ve bir sembol içermelidir!"
+        )
+
     # 2. Veritabanında daha önce kayıt edilmiş mi kontrolü
     existing_user = db.query(User).filter(User.email == valid_email).first()
     if existing_user:
-        raise HTTPException(status_code=400, detail="Bu e-posta zaten kayıtlı")
+        raise HTTPException(status_code=400, detail="Bu e-posta adresi ile zaten bir hesap oluşturulmuş")
 
     hashed_password = pwd_context.hash(user.password)
 

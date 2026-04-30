@@ -6,6 +6,12 @@ import "../App.css";
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [infoModal, setInfoModal] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    type: "info"
+  });
   const navigate = useNavigate();
   const [lang, setLang] = useState(localStorage.getItem("lang") || "tr");
   const t = translations[lang];
@@ -31,15 +37,80 @@ function Login() {
         localStorage.setItem("userRole", data.role);
         navigate("/dashboard");
       } else {
-        alert(data.detail || t.auth_error);
+        setInfoModal({
+          visible: true,
+          title: lang === 'tr' ? "Giriş Başarısız" : "Login Failed",
+          message: data.detail || t.auth_error,
+          type: "error"
+        });
       }
     } catch (error) {
-      alert(t.server_error);
+      setInfoModal({
+        visible: true,
+        title: lang === 'tr' ? "Bağlantı Hatası" : "Connection Error",
+        message: t.server_error,
+        type: "error"
+      });
     }
   };
 
   return (
     <div className="auth-container">
+      {/* ÖZEL BİLDİRİM MODALI */}
+      {infoModal.visible && (
+        <div className="modal-overlay" style={{ 
+          zIndex: 50000, 
+          background: 'rgba(0,0,0,0.6)', 
+          backdropFilter: 'blur(15px)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <div style={{
+            maxWidth: '400px',
+            width: '90%',
+            padding: '35px',
+            textAlign: 'center',
+            background: 'rgba(21, 21, 33, 0.98)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.9)',
+            borderRadius: '30px',
+            animation: 'modalFadeIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+          }}>
+            <div style={{
+              width: '60px',
+              height: '60px',
+              borderRadius: '20px',
+              background: 'rgba(239, 68, 68, 0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '2rem',
+              marginBottom: '20px',
+              margin: '0 auto 20px',
+              color: '#ef4444',
+              border: '1px solid rgba(239, 68, 68, 0.2)'
+            }}>
+              ❌
+            </div>
+            <h3 style={{ color: 'white', marginBottom: '10px', fontSize: '1.4rem' }}>{infoModal.title}</h3>
+            <p style={{ color: 'var(--text-muted)', marginBottom: '30px', lineHeight: '1.5' }}>{infoModal.message}</p>
+            <button 
+              className="primary-btn"
+              style={{ 
+                background: '#374151',
+                border: 'none',
+                padding: '12px 0',
+                borderRadius: '12px'
+              }}
+              onClick={() => setInfoModal({ ...infoModal, visible: false })}
+            >
+              {lang === 'tr' ? 'Tamam' : 'OK'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Dil Seçici */}
       <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px' }}>
         <button onClick={() => toggleLang('tr')} className={`auth-tab ${lang === 'tr' ? 'active' : ''}`} style={{ padding: '5px 10px', width: 'auto', minWidth: '40px' }}>TR</button>
