@@ -66,6 +66,8 @@ class PasswordChange(BaseModel):
 # --- SIGNUP ---
 @router.post("/signup")
 def signup(user: UserCreate, db: Session = Depends(get_db)):
+    print(f"Yeni Kayıt İsteği: {user.first_name} {user.last_name} ({user.email})")
+    
     # 1. GERÇEK ALAN ADI VE FORMAT KONTROLÜ (DNS Kontrolü)
     try:
         # allow_smtputf8=True: Yerel kısımda Türkçe karakterlere (ü, ö vb.) izin verir.
@@ -73,7 +75,7 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
         valid_email = v.normalized
     except EmailNotValidError as e:
         # Eğer e-posta formatı doğru olsa bile alan adı dünyada yoksa hata verir
-        raise HTTPException(status_code=400, detail="Geçersiz e-posta uzantısı veya formatı.")
+        raise HTTPException(status_code=400, detail=f"Geçersiz e-posta formatı: {str(e)}")
 
     # 1.5 ŞİFRE KARMAŞIKLIĞI KONTROLÜ (En az 8 karakter, 1 büyük harf (Türkçe dahil), 1 sembol)
     pass_regex = r"^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:\";'<>?]).{8,}$"
@@ -88,20 +90,24 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
     if existing_user:
         raise HTTPException(status_code=400, detail="Bu e-posta adresi ile zaten bir hesap oluşturulmuş")
 
-    hashed_password = pwd_context.hash(user.password)
+    try:
+        hashed_password = pwd_context.hash(user.password)
 
-    new_user = User(
-        first_name=user.first_name,
-        last_name=user.last_name,
-        email=valid_email,
-        password_hash=hashed_password
-    )
+        new_user = User(
+            first_name=user.first_name,
+            last_name=user.last_name,
+            email=valid_email,
+            password_hash=hashed_password
+        )
 
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-
-    return {"message": "Kayıt başarılı", "user_id": new_user.id}
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+        return {"message": "Kayıt başarılı", "user_id": new_user.id}
+    except Exception as e:
+        db.rollback()
+        print(f"Veritabanı Kayıt Hatası: {e}")
+        raise HTTPException(status_code=500, detail=f"Sistem hatası: {str(e)}")
 
 # --- LOGIN ---
 @router.post("/login")

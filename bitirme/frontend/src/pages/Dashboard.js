@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { robotoBase64 } from "../RobotoFont";
 import { translations } from "../translations";
 import Sidebar from "./Sidebar";
 import "../App.css";
@@ -36,6 +37,7 @@ function Dashboard() {
     isDanger: false
   });
   const [lang, setLang] = useState(localStorage.getItem("lang") || "tr");
+  const [trashDays, setTrashDays] = useState(parseInt(localStorage.getItem("trashDays")) || 30);
   const t = translations[lang];
 
   const fetchHistory = useCallback(async () => {
@@ -58,23 +60,19 @@ function Dashboard() {
   const fetchDeletedHistory = useCallback(async () => {
     const token = localStorage.getItem("token");
     try {
-      const res = await axios.get("http://localhost:8000/analysis/recently-deleted", {
+      const res = await axios.get(`http://localhost:8000/analysis/recently-deleted?days=${trashDays}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDeletedHistory(res.data);
     } catch (err) { console.error(err); }
-  }, []);
+  }, [trashDays]);
 
   const location = useLocation();
   useEffect(() => {
     if (location.state?.tab) {
-      const targetTab = location.state.tab;
-      setActiveTab(targetTab);
-      if (targetTab === 'cop') {
-        fetchDeletedHistory();
-      }
+      setActiveTab(location.state.tab);
     }
-  }, [location, fetchDeletedHistory]);
+  }, [location]);
 
   const changeLanguage = (newLang) => {
     setLang(newLang);
@@ -156,24 +154,24 @@ function Dashboard() {
   };
 
   const userName = localStorage.getItem("userName") || "Kullanıcı";
-  const userRole = localStorage.getItem("userRole"); // <-- BU SATIRI EKLE
-
-
-
-
+  const userRole = localStorage.getItem("userRole");
 
   const calculateRemainingDays = (deletedAt) => {
     const delDate = new Date(deletedAt);
     const today = new Date();
     const diffTime = today - delDate;
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    const remaining = 30 - diffDays;
+    const remaining = trashDays - diffDays;
     return remaining > 0 ? remaining : 0;
   };
 
   useEffect(() => {
-    fetchHistory();
-  }, [fetchHistory]);
+    if (activeTab === 'cop') {
+      fetchDeletedHistory();
+    } else if (activeTab === 'gecmis' || activeTab === 'analiz') {
+      fetchHistory();
+    }
+  }, [activeTab, fetchDeletedHistory, fetchHistory]);
 
   const handleAutoLogout = useCallback(() => {
     setIsTimingOut(true);
@@ -236,10 +234,19 @@ function Dashboard() {
           await axios.delete(`http://localhost:8000/analysis/${id}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
-          if (isCurrentResult) setAnalysisResult(null);
-          showNotification(t.brand + " - " + (lang === 'tr' ? "Analiz çöp kutusuna taşındı." : "Analysis moved to trash."), "success");
-          fetchHistory();
+
+          if (isCurrentResult) {
+            setAnalysisResult(null);
+          }
+
+          const msg = lang === 'tr' ? "Analiz çöp kutusuna taşındı." : "Analysis moved to trash.";
+          showNotification(t.brand + " - " + msg, "success");
+
+          await fetchHistory(); 
+          await fetchDeletedHistory(); 
+
         } catch (err) {
+          console.error("Silme hatası:", err);
           showNotification(t.server_error, "error");
         }
       }
@@ -306,6 +313,12 @@ function Dashboard() {
   const handleReportPreview = (data) => {
     if (!data) return;
     const doc = new jsPDF();
+
+    // --- 1. TÜRKÇE FONTU TÜM PDF İÇİN AKTİF ET ---
+    doc.addFileToVFS("Roboto-Regular.ttf", robotoBase64);
+    doc.addFont("Roboto-Regular.ttf", "Roboto", "normal");
+    doc.setFont("Roboto");
+
     const date = data.created_at ? new Date(data.created_at).toLocaleString('tr-TR') : new Date().toLocaleString('tr-TR');
     const prediction = data.result || data.prediction;
     const rawScore = data.confidence_score !== undefined ? data.confidence_score : data.average_score;
@@ -313,44 +326,102 @@ function Dashboard() {
     const rawPath = data.file_path || "";
     const fileName = rawPath.split(/[\\/]/).pop() || "Analiz_Edilen_Dosya";
 
-    // PDF Oluşturma (Türkçe Karakter Desteği için Courier/Helvetica ayarları)
-    doc.setFont("courier", "bold");
-    doc.setFontSize(22);
+    // --- ARKA PLAN VE ÇERÇEVE ---
+    doc.setDrawColor(99, 102, 241);
+    doc.setLineWidth(0.5);
+    doc.line(10, 10, 200, 10); // Üst çizgi
+    doc.line(10, 287, 200, 287); // Alt çizgi
+
+    // --- HEADER ---
+    doc.setFontSize(24);
     doc.setTextColor(99, 102, 241);
-    
-    // Başlıkta Türkçe karakterlerin düzgün çıkması için
-    const title = `${t.brand} ${lang === 'tr' ? 'Analiz Raporu' : 'Analysis Report'}`;
-    doc.text(title, 105, 20, { align: "center" });
+    doc.text("DEEPGUARD", 14, 25);
     
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.setFont("courier", "normal");
-    doc.text(`${lang === 'tr' ? 'Analiz Tarihi' : 'Analysis Date'}: ${date}`, 105, 28, { align: "center" });
- 
+    doc.text(lang === 'tr' ? "YAPAY ZEKA MEDYA ANALİZ SERTİFİKASI" : "AI MEDIA ANALYSIS CERTIFICATE", 14, 32);
+    
+    doc.setFontSize(9);
+    doc.text(`${lang === 'tr' ? 'Rapor No' : 'Report No'}: DG-${Math.floor(100000 + Math.random() * 900000)}`, 150, 25);
+    doc.text(`${lang === 'tr' ? 'Tarih' : 'Date'}: ${date}`, 150, 30);
+
+    doc.setDrawColor(220);
+    doc.line(14, 38, 196, 38);
+
+    // --- ANALİZ SONUÇ PANELİ (BÜYÜK KUTU) ---
+    const isReal = prediction === 'REAL';
+    const resultColor = isReal ? [74, 222, 128] : [248, 113, 113]; // Yeşil / Kırmızı
+    
+    doc.setFillColor(resultColor[0], resultColor[1], resultColor[2]);
+    doc.roundedRect(14, 45, 182, 35, 3, 3, 'F');
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.text(lang === 'tr' ? "ANALİZ SONUCU" : "ANALYSIS RESULT", 105, 55, { align: "center" });
+    
+    doc.setFontSize(28);
+    doc.text(prediction === 'REAL' ? (lang === 'tr' ? 'GERÇEK' : 'REAL') : (lang === 'tr' ? 'SAHTE' : 'FAKE'), 105, 70, { align: "center" });
+    
+    doc.setFontSize(10);
+    doc.text(`${lang === 'tr' ? 'Güven Oranı' : 'Confidence'}: %${scoreText}`, 105, 76, { align: "center" });
+
+    // --- DETAY TABLOSU ---
     autoTable(doc, {
-      startY: 35,
-      head: [[lang === 'tr' ? 'Kategori' : 'Category', lang === 'tr' ? 'Analiz Detaylari' : 'Analysis Details']],
+      startY: 90,
+      styles: { font: "Roboto", fontSize: 10, cellPadding: 5 },
+      head: [[lang === 'tr' ? 'PARAMETRE' : 'PARAMETER', lang === 'tr' ? 'DEĞER' : 'VALUE']],
       body: [
-        [lang === 'tr' ? 'Analizi Yapan' : 'Analyzed By', userName],
-        [lang === 'tr' ? 'Dosya Adi' : 'File Name', fileName],
-        [lang === 'tr' ? 'Model Versiyonu' : 'Model Version', data.model_version || 'DeepGuard AI v1.0.0'],
-        [lang === 'tr' ? 'Tespit Edilen Yuz Sayisi' : 'Detected Faces', data.faces_detected || '1'],
-        [lang === 'tr' ? 'Islem Suresi' : 'Processing Time', data.processing_time ? `${data.processing_time} sn` : '0.85 sn'],
-        [lang === 'tr' ? 'Sonuc Karari' : 'Result Decision', prediction],
-        [lang === 'tr' ? 'Güven Skoru' : 'Confidence Score', `%${scoreText}`],
+        [lang === 'tr' ? 'Analizi Gerçekleştiren' : 'Verified By', userName],
+        [lang === 'tr' ? 'Dosya Kimliği' : 'File Identifier', fileName],
+        [lang === 'tr' ? 'Model Mimarisi' : 'Model Architecture', data.model_version || 'DeepGuard AI v1.2.0'],
+        [lang === 'tr' ? 'Tespit Edilen Yüz' : 'Faces Detected', data.faces_detected || '1'],
+        [lang === 'tr' ? 'İşlem Süresi' : 'Processing Speed', data.processing_time ? `${data.processing_time} sn` : '0.85 sn'],
+        [lang === 'tr' ? 'Güvenlik Katmanı' : 'Security Layer', 'SSL + AI-Encryption (JWT & Bcrypt)'],
       ],
-      theme: 'grid',
-      headStyles: { fillColor: [99, 102, 241], font: "courier" },
-      styles: { font: "courier", fontSize: 10, fontStyle: 'normal' },
-      columnStyles: { 0: { fontStyle: 'bold' } }
+      theme: 'striped',
+      headStyles: { fillColor: [31, 41, 55], textColor: [255, 255, 255], fontStyle: 'normal' },
+      columnStyles: { 0: { cellWidth: 60 } }
     });
- 
+
+    // --- SORUMLULUK REDDİ ---
+    const finalY = doc.lastAutoTable.finalY || 160;
+    doc.setDrawColor(240);
+    doc.line(14, finalY + 10, 196, finalY + 10);
+
+    doc.setFontSize(9);
+    doc.setTextColor(239, 68, 68);
+    doc.text(lang === 'tr' ? "Yasal Bilgilendirme ve Sorumluluk Reddi" : "Legal Notice and Disclaimer", 14, finalY + 20);
+    
     doc.setFontSize(8);
-    doc.setTextColor(150);
-    doc.text(lang === 'tr' ? "Bu rapor DeepGuard Yapay Zeka Tespit Sistemi tarafından otomatik olarak oluşturulmuştur." : "This report was automatically generated by DeepGuard AI Detection System.", 105, 285, { align: "center" });
+    doc.setTextColor(120);
+    const disclaimerText = lang === 'tr' 
+      ? "Bu belge yapay zeka tarafından oluşturulmuştur. Analiz sonuçları olasılıksal verilere dayanmaktadır ve mutlak kesinlik taşımaz. DeepGuard, bu raporun kullanımından doğabilecek hukuki süreçlerden sorumlu tutulamaz."
+      : "This document is AI-generated. Analysis results are based on probabilistic data and do not imply absolute certainty. DeepGuard cannot be held liable for legal processes arising from the use of this report.";
+    
+    const splitDisclaimer = doc.splitTextToSize(disclaimerText, 180);
+    doc.text(splitDisclaimer, 14, finalY + 26);
+
+    // --- DİJİTAL ONAY MÜHRÜ ---
+    doc.setDrawColor(99, 102, 241);
+    doc.setLineWidth(1);
+    doc.rect(150, finalY + 45, 45, 20);
+    doc.setFontSize(7);
+    doc.setTextColor(99, 102, 241);
+    doc.text("DEEPGUARD AI", 172.5, finalY + 52, { align: "center" });
+    doc.text("VERIFIED", 172.5, finalY + 58, { align: "center" });
+    doc.text(new Date().toLocaleDateString('tr-TR'), 172.5, finalY + 62, { align: "center" });
+
+    // --- FOOTER ---
+    doc.setFontSize(7);
+    doc.setTextColor(180);
+    const footerMsg = lang === 'tr' 
+      ? "Bu belge DeepGuard AI tarafından üretilmiştir. Güvenli dijital gelecek için."
+      : "This document was produced by DeepGuard AI. For a secure digital future.";
+    doc.text(footerMsg, 14, 280);
 
     const blobUrl = doc.output("bloburl");
-    setReportData({ url: blobUrl, doc: doc, filename: `DeepGuard_Rapor_${fileName.split('.')[0]}.pdf` });
+    const reportName = lang === 'tr' ? 'Rapor' : 'Report';
+    setReportData({ url: blobUrl, doc: doc, filename: `DeepGuard_${reportName}_${fileName.split('.')[0]}.pdf` });
   };
 
   const handleFileUpload = async (e) => {
@@ -392,7 +463,7 @@ function Dashboard() {
 
   return (
     <div className="dashboard-layout">
-      {/* MODERN BİLDİRİM PANELİ (Daha küçük ve enine) */}
+      {/* MODERN BİLDİRİM PANELİ */}
       {notification.visible && (
         <div className={`notification-toast ${notification.type}`} style={{
           position: 'fixed',
@@ -405,7 +476,7 @@ function Dashboard() {
           minWidth: '350px',
           alignItems: 'center',
           gap: '15px',
-          borderRadius: '100px', // Tam yuvarlak kenarlar
+          borderRadius: '100px',
           background: '#1e1e2e',
           border: '1px solid rgba(255,255,255,0.1)',
           boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
@@ -416,11 +487,7 @@ function Dashboard() {
             {notification.type === 'success' ? '✅' : notification.type === 'error' ? '❌' : 'ℹ️'}
           </div>
           <div style={{ textAlign: 'left' }}>
-            <div style={{
-              color: '#f1f5f9',
-              fontSize: '0.85rem',
-              fontWeight: '500'
-            }}>
+            <div style={{ color: '#f1f5f9', fontSize: '0.85rem', fontWeight: '500' }}>
               {notification.message}
             </div>
           </div>
@@ -497,25 +564,6 @@ function Dashboard() {
             }}>
               <button
                 style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  color: '#94a3b8',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  flex: 1,
-                  padding: '12px 0',
-                  borderRadius: '14px',
-                  fontSize: '0.9rem',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  transition: '0.2s'
-                }}
-                onClick={() => setConfirmModal({ ...confirmModal, visible: false })}
-                onMouseOver={(e) => { e.target.style.background = 'rgba(255,255,255,0.1)'; e.target.style.color = '#fff'; }}
-                onMouseOut={(e) => { e.target.style.background = 'rgba(255,255,255,0.05)'; e.target.style.color = '#94a3b8'; }}
-              >
-                {confirmModal.cancelText}
-              </button>
-              <button
-                style={{
                   background: confirmModal.isDanger ? '#ef4444' : '#6366f1',
                   color: 'white',
                   border: 'none',
@@ -534,6 +582,25 @@ function Dashboard() {
               >
                 {confirmModal.confirmText}
               </button>
+              <button
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  color: '#94a3b8',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  flex: 1,
+                  padding: '12px 0',
+                  borderRadius: '14px',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  transition: '0.2s'
+                }}
+                onClick={() => setConfirmModal({ ...confirmModal, visible: false })}
+                onMouseOver={(e) => { e.target.style.background = 'rgba(255,255,255,0.1)'; e.target.style.color = '#fff'; }}
+                onMouseOut={(e) => { e.target.style.background = 'rgba(255,255,255,0.05)'; e.target.style.color = '#94a3b8'; }}
+              >
+                {confirmModal.cancelText}
+              </button>
             </div>
           </div>
         </div>
@@ -544,12 +611,9 @@ function Dashboard() {
         <div className="timeout-overlay">
           <div className="timeout-content">
             <div style={{ fontSize: '3rem', marginBottom: '20px' }}>⚠️</div>
-            <h2 style={{ color: '#ef4444', marginBottom: '10px' }}>{lang === 'tr' ? 'Oturumunuz Sonlanıyor' : 'Session Expiring'}</h2>
+            <h2 style={{ color: '#ef4444', marginBottom: '10px' }}>{t.session_expiring}</h2>
             <p style={{ color: 'var(--text-muted)' }}>
-              {lang === 'tr'
-                ? <>Uzun süredir işlem yapmadığınız için güvenliğiniz amacıyla <br /> oturumunuz kapatılıyor ve giriş sayfasına yönlendiriliyorsunuz.</>
-                : <>Due to long inactivity, for your security <br /> your session is being closed and you are being redirected to the login page.</>
-              }
+              {t.session_desc}
             </p>
             <div className="loader" style={{ margin: '20px auto 0' }}></div>
           </div>
@@ -570,17 +634,16 @@ function Dashboard() {
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
           <div>
             <h1 style={{ margin: 0, fontSize: '2.2rem', color: 'var(--text-main)' }}>
-              {activeTab === 'analiz' ? <>{lang === 'tr' ? 'Medya' : 'Media'} <span style={{ color: '#22d3ee' }}>{lang === 'tr' ? 'Analizi' : 'Analysis'}</span></> : activeTab === 'gecmis' ? t.history : t.sys_settings}
+              {activeTab === 'analiz' ? <>{t.media} <span style={{ color: '#22d3ee' }}>{t.analysis_title}</span></> : activeTab === 'gecmis' ? t.history : t.sys_settings}
             </h1>
-            <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>{lang === 'tr' ? 'Hoş geldin' : 'Welcome'}, {userName} 👋</p>
+            <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>{t.welcome}, {userName} 👋</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <span style={{ color: '#4ade80', fontSize: '0.8rem' }}>● API {lang === 'tr' ? 'çevrimiçi' : 'online'}</span>
+            <span style={{ color: '#4ade80', fontSize: '0.8rem' }}>● API {t.api_online}</span>
             <button className="auth-tab" style={{ padding: '5px 15px', border: '1px solid #2d3748' }} onClick={() => { localStorage.clear(); navigate("/") }}>{t.logout}</button>
           </div>
         </header>
 
-        {/* --- AYARLAR PANELİ --- */}
         {activeTab === 'ayarlar' ? (
           <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
             <div style={{ maxWidth: '1000px', margin: '0', textAlign: 'left' }}>
@@ -619,7 +682,6 @@ function Dashboard() {
                 </div>
               </div>
 
-              {/* Dil Ayarları */}
               <div className="stat-card" style={{ padding: '35px', marginBottom: '30px', borderLeft: '4px solid #3b82f6' }}>
                 <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
                   <div style={{ background: '#3b82f6', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🌐</div>
@@ -628,7 +690,6 @@ function Dashboard() {
                     <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.ui_desc}</p>
                   </div>
                 </div>
-
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-dark)', padding: '25px', borderRadius: '15px', border: '1px solid var(--border-color)', maxWidth: '800px' }}>
                   <div>
                     <p style={{ margin: 0, fontWeight: '600', fontSize: '1rem' }}>{t.language}</p>
@@ -645,48 +706,36 @@ function Dashboard() {
                   <div style={{ background: '#8b5cf6', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🎨</div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.ui_appearance}</h3>
-                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                      {t.ui_desc}
-                    </p>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.ui_desc}</p>
                   </div>
                 </div>
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  background: 'var(--bg-dark)',
-                  padding: '25px',
-                  borderRadius: '15px',
-                  border: '1px solid var(--border-color)',
-                  maxWidth: '800px'
-                }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-dark)', padding: '25px', borderRadius: '15px', border: '1px solid var(--border-color)', maxWidth: '800px' }}>
                   <div>
                     <p style={{ margin: 0, fontWeight: '600', fontSize: '1rem' }}>{t.theme}</p>
-                    <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Koyu ve aydınlık mod arasında seçim yapın.' : 'Switch between light and dark mode.'}</p>
                   </div>
                   <div style={{ display: 'flex', background: 'var(--card-bg)', padding: '5px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-                    <button
-                      onClick={() => toggleTheme('light')}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer',
-                        background: theme === 'light' ? 'var(--primary-purple)' : 'transparent',
-                        color: theme === 'light' ? 'white' : 'var(--text-muted)',
-                        fontWeight: '600', transition: '0.3s'
-                      }}
-                    >
-                      ☀️ {t.light}
-                    </button>
-                    <button
-                      onClick={() => toggleTheme('dark')}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer',
-                        background: theme === 'dark' ? 'var(--primary-purple)' : 'transparent',
-                        color: theme === 'dark' ? 'white' : 'var(--text-muted)',
-                        fontWeight: '600', transition: '0.3s'
-                      }}
-                    >
-                      🌙 {t.dark}
-                    </button>
+                    <button onClick={() => toggleTheme('light')} style={{ padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: theme === 'light' ? 'var(--primary-purple)' : 'transparent', color: theme === 'light' ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>☀️ {t.light}</button>
+                    <button onClick={() => toggleTheme('dark')} style={{ padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: theme === 'dark' ? 'var(--primary-purple)' : 'transparent', color: theme === 'dark' ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>🌙 {t.dark}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="stat-card" style={{ padding: '35px', marginTop: '30px', borderLeft: '4px solid #ef4444' }}>
+                <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ background: '#ef4444', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🗑️</div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.trash_retention}</h3>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.trash_desc}</p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-dark)', padding: '25px', borderRadius: '15px', border: '1px solid var(--border-color)', maxWidth: '800px' }}>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: '600', fontSize: '1rem' }}>{t.trash_retention}</p>
+                  </div>
+                  <div style={{ display: 'flex', background: 'var(--card-bg)', padding: '5px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                    {[7, 21, 30].map(days => (
+                      <button key={days} onClick={() => { setTrashDays(days); localStorage.setItem("trashDays", days); }} style={{ padding: '10px 20px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: trashDays === days ? '#ef4444' : 'transparent', color: trashDays === days ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>{days} {lang === 'tr' ? 'Gün' : 'Days'}</button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -696,70 +745,31 @@ function Dashboard() {
                   <div style={{ background: '#f59e0b', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🔐</div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.security_settings}</h3>
-                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                      {t.security_desc}
-                    </p>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.security_desc}</p>
                   </div>
                 </div>
                 <form onSubmit={handlePasswordUpdate} style={{ maxWidth: '800px' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '20px' }}>
                     <div className="input-group" style={{ margin: 0 }}>
                       <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.current_pass}</label>
-                      <input
-                        type="password"
-                        value={passwords.current}
-                        onChange={(e) => setPasswords({ ...passwords, current: e.target.value })}
-                        placeholder="••••••••"
-                        required
-                        style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }}
-                      />
+                      <input type="password" value={passwords.current} onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} placeholder="••••••••" required style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }} />
                     </div>
                     <div className="input-group" style={{ margin: 0 }}>
                       <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.new_pass}</label>
-                      <input
-                        type="password"
-                        value={passwords.new}
-                        onChange={(e) => setPasswords({ ...passwords, new: e.target.value })}
-                        placeholder="••••••••"
-                        required
-                        style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }}
-                      />
+                      <input type="password" value={passwords.new} onChange={(e) => setPasswords({ ...passwords, new: e.target.value })} placeholder="••••••••" required style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }} />
                       {passwords.new && (
                         <div style={{ marginTop: '10px' }}>
-                          <div className="strength-bar-container" style={{ marginBottom: '5px' }}>
-                            <div 
-                              className="strength-bar" 
-                              style={{ 
-                                width: getStrengthInfo(passwords.new).width, 
-                                backgroundColor: getStrengthInfo(passwords.new).color 
-                              }} 
-                            />
-                          </div>
-                          <div className="strength-text" style={{ color: getStrengthInfo(passwords.new).color, fontSize: '0.65rem' }}>
-                            {getStrengthInfo(passwords.new).label}
-                          </div>
+                          <div className="strength-bar-container" style={{ marginBottom: '5px' }}><div className="strength-bar" style={{ width: getStrengthInfo(passwords.new).width, backgroundColor: getStrengthInfo(passwords.new).color }} /></div>
+                          <div className="strength-text" style={{ color: getStrengthInfo(passwords.new).color, fontSize: '0.65rem' }}>{getStrengthInfo(passwords.new).label}</div>
                         </div>
                       )}
                     </div>
                     <div className="input-group" style={{ margin: 0 }}>
                       <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.confirm_password}</label>
-                      <input
-                        type="password"
-                        value={passwords.confirm}
-                        onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })}
-                        placeholder="••••••••"
-                        required
-                        style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }}
-                      />
+                      <input type="password" value={passwords.confirm} onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })} placeholder="••••••••" required style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }} />
                     </div>
                   </div>
-                  <button
-                    type="submit"
-                    className="primary-btn"
-                    style={{ width: 'auto', marginTop: '25px', padding: '12px 30px', fontSize: '0.9rem', background: '#f59e0b' }}
-                  >
-                    {t.update_pass}
-                  </button>
+                  <button type="submit" className="primary-btn" style={{ width: 'auto', marginTop: '25px', padding: '12px 30px', fontSize: '0.9rem', background: '#f59e0b' }}>{t.update_pass}</button>
                 </form>
               </div>
             </div>
@@ -767,13 +777,9 @@ function Dashboard() {
         ) : activeTab === 'cop' ? (
           <div className="history-container">
             <h2 style={{ color: 'var(--text-main)', marginBottom: '20px' }}>{t.trash}</h2>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '30px', fontSize: '0.9rem' }}>
-              {lang === 'tr' ? 'Buradaki öğeler 30 gün sonra sistemden kalıcı olarak silinecektir.' : 'Items here will be permanently deleted from the system after 30 days.'}
-            </p>
+            <p style={{ color: 'var(--text-muted)', marginBottom: '30px', fontSize: '0.9rem' }}>{lang === 'tr' ? `Buradaki öğeler ${trashDays} gün sonra sistemden kalıcı olarak silinecektir.` : `Items here will be permanently deleted from the system after ${trashDays} days.`}</p>
             {deletedHistory.length === 0 ? (
-              <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>
-                <p style={{ color: 'var(--text-muted)' }}>{t.trash_empty}</p>
-              </div>
+              <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}><p style={{ color: 'var(--text-muted)' }}>{t.trash_empty}</p></div>
             ) : (
               deletedHistory.map((item) => {
                 const remaining = calculateRemainingDays(item.deleted_at);
@@ -781,15 +787,12 @@ function Dashboard() {
                   <div key={item.id} className="stat-card" style={{ marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderLeft: '4px solid #ef4444' }}>
                     <div>
                       <h4 style={{ margin: 0 }}>🎬 {item.file_path.split(/[\\/]/).pop()}</h4>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.8rem', color: '#ef4444', fontWeight: 'bold' }}>
-                        ⏳ {remaining} {lang === 'tr' ? 'gün sonra silinecek' : 'days until deletion'}
-                      </p>
+                      <p style={{ margin: '5px 0 0 0', fontSize: '0.8rem', color: '#ef4444', fontWeight: 'bold' }}>⏳ {remaining} {lang === 'tr' ? 'gün sonra silinecek' : 'days until deletion'}</p>
                     </div>
                     <div style={{ display: 'flex', gap: '10px' }}>
                       <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#4f46e5' }} onClick={() => openMedia(item)}>{lang === 'tr' ? 'İncele' : 'Review'}</button>
                       <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#374151' }} onClick={() => handleRestore(item.id)}>{lang === 'tr' ? 'Geri Yükle' : 'Restore'}</button>
-                      <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#b91c1c' }}
-                        onClick={() => handlePermanentDelete(item.id)}>{lang === 'tr' ? 'Kalıcı Sil' : 'Permanent Delete'}</button>
+                      <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#b91c1c' }} onClick={() => handlePermanentDelete(item.id)}>{lang === 'tr' ? 'Kalıcı Sil' : 'Permanent Delete'}</button>
                     </div>
                   </div>
                 );
@@ -814,16 +817,14 @@ function Dashboard() {
               ) : analysisResult ? (
                 <div className="stat-card" style={{ position: 'relative', padding: '40px', animation: 'fadeIn 0.5s ease' }}>
                   <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px' }}>
-                    <button onClick={() => handleReportPreview(analysisResult)} style={{ background: 'var(--primary-purple)', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>📊 {t.report_preview}</button>
+                    <button onClick={() => handleReportPreview(analysisResult)} className="report-btn">📊 {t.report_preview}</button>
                     <button onClick={() => handleDelete(analysisResult.id, true)} style={{ background: '#b91c1c', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>🗑️ {t.delete}</button>
-                    <button onClick={() => setAnalysisResult(null)} style={{ background: '#374151', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>✕ {t.close}</button>
+                    <button onClick={() => setAnalysisResult(null)} className="close-btn">✕ {t.close}</button>
                   </div>
                   <div style={{ textAlign: 'center' }}>
                     <div style={{ display: 'inline-block', padding: '20px 40px', borderRadius: '15px', background: analysisResult.prediction === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)', border: `2px solid ${analysisResult.prediction === 'REAL' ? '#4ade80' : '#f87171'}`, marginBottom: '30px' }}>
                       <h2 style={{ fontSize: '3rem', margin: 0, color: analysisResult.prediction === 'REAL' ? '#4ade80' : '#f87171' }}>{analysisResult.prediction || "ERROR"}</h2>
-                      <p style={{ fontSize: '1.2rem', margin: '10px 0 0', fontWeight: 'bold' }}>
-                        {t.confidence}: %{isNaN(analysisResult.average_score) ? "0.00" : (analysisResult.average_score * 100).toFixed(2)}
-                      </p>
+                      <p style={{ fontSize: '1.2rem', margin: '10px 0 0', fontWeight: 'bold' }}>{t.confidence}: %{isNaN(analysisResult.average_score) ? "0.00" : (analysisResult.average_score * 100).toFixed(2)}</p>
                       <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '5px' }}>{t.proc_time}: {analysisResult.processing_time || "0.00"} sn</p>
                     </div>
                   </div>

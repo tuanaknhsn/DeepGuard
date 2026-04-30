@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area
 } from 'recharts';
+import { translations } from "../translations";
 import "../App.css";
 
 function AdminPanel() {
@@ -20,6 +21,9 @@ function AdminPanel() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
+
+  const lang = localStorage.getItem("lang") || "tr";
+  const t = translations[lang];
 
   const userRole = localStorage.getItem("userRole");
   const userName = localStorage.getItem("userName") || "Admin";
@@ -42,7 +46,7 @@ function AdminPanel() {
       await axios.delete(`http://localhost:8000/admin/users/${selectedUser.id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} sistemden başarıyla silindi.`);
+      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} ${lang === 'tr' ? 'sistemden başarıyla silindi.' : 'successfully deleted from system.'}`);
       setShowDeleteModal(false);
       setShowSuccessModal(true);
 
@@ -56,7 +60,7 @@ function AdminPanel() {
       setStats(statsRes.data);
       setAnalyses(analysesRes.data);
     } catch (err) {
-      alert("Silme işlemi sırasında bir hata oluştu.");
+      alert(lang === 'tr' ? "Silme işlemi sırasında bir hata oluştu." : "Error occurred during deletion.");
     }
   };
 
@@ -68,7 +72,7 @@ function AdminPanel() {
       await axios.patch(`http://localhost:8000/admin/users/${selectedUser.id}/make-admin`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} artık bir yönetici.`);
+      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} ${lang === 'tr' ? 'artık bir yönetici.' : 'is now an admin.'}`);
       setShowAdminModal(false);
       setShowSuccessModal(true);
 
@@ -82,7 +86,7 @@ function AdminPanel() {
       setStats(statsRes.data);
       setAnalyses(analysesRes.data);
     } catch (err) {
-      alert("İşlem sırasında bir hata oluştu.");
+      alert(lang === 'tr' ? "İşlem sırasında bir hata oluştu." : "Error occurred during process.");
     }
   };
 
@@ -120,39 +124,39 @@ function AdminPanel() {
         activeTab={activeAdminTab} 
         setActiveTab={setActiveAdminTab} 
         userRole={userRole} 
-        t={{}} // Admin panelinde çeviri nesnesi yoksa boş gönderiyoruz
+        t={t} 
       />
 
       <div className="main-content">
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: '2.2rem' }}>Sistem <span style={{ color: '#f87171' }}>Yönetimi</span></h1>
-            <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>Hoş geldin, {userName} 🛡️</p>
+            <h1 style={{ margin: 0, fontSize: '2.2rem' }}>{t.admin_title.split(' ')[0]} <span style={{ color: '#f87171' }}>{t.admin_title.split(' ')[1]}</span></h1>
+            <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>{t.welcome}, {userName} 🛡️</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <span style={{ color: '#f87171', fontSize: '0.8rem' }}>● Admin Modu Aktif</span>
-            <button className="auth-tab" style={{ padding: '5px 15px', border: '1px solid #f87171', color: '#f87171' }} onClick={() => { localStorage.clear(); navigate("/") }}>Çıkış Yap</button>
+            <span style={{ color: '#f87171', fontSize: '0.8rem' }}>● {t.admin_active}</span>
+            <button className="auth-tab" style={{ padding: '5px 15px', border: '1px solid #f87171', color: '#f87171' }} onClick={() => { localStorage.clear(); navigate("/") }}>{t.logout}</button>
           </div>
         </header>
 
         <div className="stats-grid">
           <div className="stat-card" style={{ borderTop: '4px solid #f87171' }}>
-            <p className="stat-label">TOPLAM ANALİZ</p>
+            <p className="stat-label">{t.total_analysis}</p>
             <h2 className="stat-value">{stats.total_analyses}</h2>
           </div>
           <div className="stat-card" style={{ borderTop: '4px solid #4ade80' }}>
-            <p className="stat-label">EN AKTİF KULLANICI</p>
+            <p className="stat-label">{t.active_user}</p>
             <h2 className="stat-value" style={{ fontSize: '1.2rem' }}>{stats.top_user}</h2>
           </div>
           <div className="stat-card" style={{ borderTop: '4px solid #22d3ee' }}>
-            <p className="stat-label">SİSTEMDEKİ ÜYELER</p>
+            <p className="stat-label">{t.system_members}</p>
             <h2 className="stat-value">{stats.total_users}</h2>
           </div>
         </div>
 
         {/* GRAFİK BÖLÜMÜ */}
         <div className="stat-card" style={{ marginTop: '30px', padding: '20px', height: '400px' }}>
-          <h3 style={{ marginBottom: '20px', color: '#f87171' }}>Analiz Trendi (Aylık)</h3>
+          <h3 style={{ marginBottom: '20px', color: '#f87171' }}>{t.analysis_trend}</h3>
           <ResponsiveContainer width="100%" height="90%">
             <AreaChart data={stats.chart_data}>
               <defs>
@@ -175,22 +179,22 @@ function AdminPanel() {
 
         <div className="history-container" style={{ marginTop: '30px' }}>
           <h3 style={{ marginBottom: '20px', color: '#f87171' }}>
-            {activeAdminTab === 'users' ? 'Kayıtlı Kullanıcı Listesi' : 'Sistemdeki Tüm Analizler'}
+            {activeAdminTab === 'users' ? t.user_list : t.all_analyses}
           </h3>
           {loading ? (
-            <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>Yükleniyor...</div>
+            <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>{t.loading}</div>
           ) : activeAdminTab === 'users' ? (
             <div className="admin-table-container" style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', color: 'white', minWidth: '800px' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid #2d3748' }}>
-                    <th style={{ padding: '15px' }}>ID</th>
-                    <th style={{ padding: '15px' }}>AD SOYAD</th>
-                    <th style={{ padding: '15px' }}>E-POSTA</th>
-                    <th style={{ padding: '15px' }}>ROL</th>
-                    <th style={{ padding: '15px' }}>SON AKTİVİTE</th>
-                    <th style={{ padding: '15px' }}>KAYIT TARİHİ</th>
-                    <th style={{ padding: '15px' }}>İŞLEMLER</th>
+                    <th style={{ padding: '15px' }}>{t.id}</th>
+                    <th style={{ padding: '15px' }}>{t.full_name}</th>
+                    <th style={{ padding: '15px' }}>{t.email}</th>
+                    <th style={{ padding: '15px' }}>{t.role}</th>
+                    <th style={{ padding: '15px' }}>{t.last_activity}</th>
+                    <th style={{ padding: '15px' }}>{t.reg_date}</th>
+                    <th style={{ padding: '15px' }}>{t.actions}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -213,7 +217,7 @@ function AdminPanel() {
                         </span>
                       </td>
                       <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
-                        {u.last_analysis ? new Date(u.last_analysis).toLocaleString('tr-TR') : "İşlem Yok"}
+                        {u.last_analysis ? new Date(u.last_analysis).toLocaleString('tr-TR') : t.no_action}
                       </td>
                       <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
                         {new Date(u.created_at).toLocaleDateString('tr-TR')}
@@ -226,14 +230,14 @@ function AdminPanel() {
                               style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem' }}
                               onClick={() => openAdminModal(u)}
                             >
-                              Admin Yap
+                              {t.make_admin}
                             </button>
                             <button
                               className="primary-btn"
                               style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem', background: '#b91c1c' }}
                               onClick={() => openDeleteModal(u)}
                             >
-                              Sil
+                              {t.delete}
                             </button>
                           </div>
                         )}
@@ -248,13 +252,13 @@ function AdminPanel() {
               <table style={{ width: '100%', borderCollapse: 'collapse', color: 'white', minWidth: '900px' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid #2d3748' }}>
-                    <th style={{ padding: '15px' }}>ID</th>
-                    <th style={{ padding: '15px' }}>KULLANICI</th>
-                    <th style={{ padding: '15px' }}>SONUÇ</th>
-                    <th style={{ padding: '15px' }}>GÜVEN</th>
-                    <th style={{ padding: '15px' }}>YÜZ SAYISI</th>
-                    <th style={{ padding: '15px' }}>SÜRE</th>
-                    <th style={{ padding: '15px' }}>TARİH</th>
+                    <th style={{ padding: '15px' }}>{t.id}</th>
+                    <th style={{ padding: '15px' }}>{t.user}</th>
+                    <th style={{ padding: '15px' }}>{t.result}</th>
+                    <th style={{ padding: '15px' }}>{t.confidence_short}</th>
+                    <th style={{ padding: '15px' }}>{t.face_count}</th>
+                    <th style={{ padding: '15px' }}>{t.duration}</th>
+                    <th style={{ padding: '15px' }}>{t.date}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -298,9 +302,9 @@ function AdminPanel() {
         <div className="modal-overlay">
           <div className="modal-content glass-modal">
             <div style={{ fontSize: '3rem', marginBottom: '15px' }}>🔑</div>
-            <h3 style={{ color: '#f87171' }}>Yetki Değişikliği</h3>
+            <h3 style={{ color: '#f87171' }}>{t.auth_change}</h3>
             <p style={{ marginTop: '15px', color: 'var(--text-muted)' }}>
-              <strong>{selectedUser.first_name} {selectedUser.last_name}</strong> isimli kullanıcıyı yönetici yapmak istediğinize emin misiniz?
+              <strong>{selectedUser.first_name} {selectedUser.last_name}</strong> {t.make_admin_confirm}
             </p>
 
             <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
@@ -309,14 +313,14 @@ function AdminPanel() {
                 style={{ background: '#f87171', border: 'none' }}
                 onClick={confirmMakeAdmin}
               >
-                Evet, Admin Yap
+                {t.yes_confirm}
               </button>
               <button
                 className="primary-btn"
                 style={{ background: '#374151', border: 'none' }}
                 onClick={() => setShowAdminModal(false)}
               >
-                İptal
+                {t.cancel}
               </button>
             </div>
           </div>
@@ -328,10 +332,9 @@ function AdminPanel() {
         <div className="modal-overlay">
           <div className="modal-content glass-modal">
             <div style={{ fontSize: '3rem', marginBottom: '15px' }}>⚠️</div>
-            <h3 style={{ color: '#ef4444' }}>Kullanıcıyı Sil</h3>
+            <h3 style={{ color: '#ef4444' }}>{t.delete}</h3>
             <p style={{ marginTop: '15px', color: 'var(--text-muted)' }}>
-              <strong>{selectedUser.first_name} {selectedUser.last_name}</strong> isimli kullanıcıyı ve tüm analizlerini sistemden
-              kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!
+              <strong>{selectedUser.first_name} {selectedUser.last_name}</strong> {t.delete_user_confirm}
             </p>
 
             <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
@@ -340,14 +343,14 @@ function AdminPanel() {
                 style={{ background: '#ef4444', border: 'none' }}
                 onClick={confirmDeleteUser}
               >
-                Evet, Kalıcı Olarak Sil
+                {t.perm_delete_user}
               </button>
               <button
                 className="primary-btn"
                 style={{ background: '#374151', border: 'none' }}
                 onClick={() => setShowDeleteModal(false)}
               >
-                İptal
+                {t.cancel}
               </button>
             </div>
           </div>
@@ -359,7 +362,7 @@ function AdminPanel() {
         <div className="modal-overlay">
           <div className="modal-content glass-modal">
             <div style={{ fontSize: '3.5rem', marginBottom: '15px' }}>✅</div>
-            <h3 style={{ color: '#4ade80' }}>Başarılı!</h3>
+            <h3 style={{ color: '#4ade80' }}>{t.success}</h3>
             <p style={{ marginTop: '15px', color: 'var(--text-muted)', fontSize: '1.1rem' }}>
               {successMessage}
             </p>
@@ -370,7 +373,7 @@ function AdminPanel() {
                 style={{ background: '#4ade80', border: 'none', width: '150px' }}
                 onClick={() => setShowSuccessModal(false)}
               >
-                Tamam
+                {t.ok}
               </button>
             </div>
           </div>

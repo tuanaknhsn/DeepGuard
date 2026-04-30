@@ -82,7 +82,9 @@ function Signup() {
     try {
       const res = await fetch("http://localhost:8000/auth/signup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json; charset=UTF-8" 
+        },
         body: JSON.stringify(payload),
       });
 
@@ -104,7 +106,8 @@ function Signup() {
         }
       }
     } catch (error) {
-      setErrorMessage(t.server_error);
+      console.error("Signup Error:", error);
+      setErrorMessage(t.server_error + " (Bağlantı Hatası)");
     }
   };
 
@@ -231,7 +234,6 @@ function Signup() {
         </form>
       </div>
     </div>
-
   );
 }
 

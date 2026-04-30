@@ -1,11 +1,9 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import { translations } from "../translations";
 import "../App.css";
 
 function About() {
-  const navigate = useNavigate();
   const lang = localStorage.getItem("lang") || "tr";
   const t = translations[lang];
   const userRole = localStorage.getItem("userRole");

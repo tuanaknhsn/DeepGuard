@@ -46,22 +46,22 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                 {isAdminPage ? (
                     /* --- ADMİN PANEL MENÜSÜ --- */
                     <>
-                        <p className="sidebar-label">YÖNETİM</p>
+                        <p className="sidebar-label">{t.admin_management || "YÖNETİM"}</p>
                         <div className={`menu-item ${activeTab === 'users' ? 'active' : ''}`}
                             style={{ color: activeTab === 'users' ? '#f87171' : 'white', borderColor: activeTab === 'users' ? '#f87171' : 'transparent' }}
                             onClick={() => handleMenuClick('users')}>
-                            👥 Kullanıcılar
+                            👥 {t.admin_users || "Kullanıcılar"}
                         </div>
                         <div className={`menu-item ${activeTab === 'analyses' ? 'active' : ''}`}
                             style={{ color: activeTab === 'analyses' ? '#f87171' : 'white', borderColor: activeTab === 'analyses' ? '#f87171' : 'transparent' }}
                             onClick={() => handleMenuClick('analyses')}>
-                            🔍 Sistem Analizleri
+                            🔍 {t.admin_analyses || "Sistem Analizleri"}
                         </div>
-                        <div className="menu-item" onClick={() => handleMenuClick('dashboard_return')}>🔙 Dashboard'a Dön</div>
+                        <div className="menu-item" onClick={() => handleMenuClick('dashboard_return')}>🔙 {t.admin_return || "Dashboard'a Dön"}</div>
 
-                        <p className="sidebar-label" style={{ marginTop: '30px' }}>SİSTEM</p>
-                        <div className="menu-item">⚙️ Sistem Ayarları</div>
-                        <div className="menu-item">📊 Sunucu Durumu</div>
+                        <p className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</p>
+                        <div className="menu-item">⚙️ {t.settings || "Sistem Ayarları"}</div>
+                        <div className="menu-item">📊 {t.admin_status || "Sunucu Durumu"}</div>
                     </>
                 ) : (
                     /* --- STANDART DASHBOARD MENÜSÜ --- */

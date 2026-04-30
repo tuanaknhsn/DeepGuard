@@ -84,16 +84,22 @@ async def delete_analysis(analysis_id: int, user_id: int = Depends(get_current_u
 
 # 3. ÇÖP KUTUSUNU GETİR
 @app.get("/analysis/recently-deleted")
-async def get_recently_deleted(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    thirty_days_ago = datetime.utcnow() - timedelta(days=30)
+async def get_recently_deleted(days: int = 30, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    threshold_date = datetime.utcnow() - timedelta(days=days)
+    
+    # Süresi dolanları temizle
     expired_items = db.query(models.Analysis).filter(
+        models.Analysis.user_id == user_id,
         models.Analysis.is_deleted == True,
-        models.Analysis.deleted_at <= thirty_days_ago
+        models.Analysis.deleted_at <= threshold_date
     ).all()
 
     for item in expired_items:
         if item.file_path and os.path.exists(item.file_path):
-            os.remove(item.file_path)
+            try:
+                os.remove(item.file_path)
+            except:
+                pass
         db.delete(item)
     db.commit()
 
