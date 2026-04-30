@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { robotoBase64 } from "../RobotoFont";
+import { robotoBase64 } from "../RobotoFont.js";
 import { translations } from "../translations";
 import Sidebar from "./Sidebar";
 import "../App.css";
