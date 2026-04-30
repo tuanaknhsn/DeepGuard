@@ -17,7 +17,7 @@ function Signup() {
 
   const getStrengthInfo = () => {
     if (!password) return { width: '0%', color: '#1a1f26', label: '' };
-    
+
     const hasUpper = /[A-Z]/.test(password);
     const hasSymbol = /[.,!@#$%^&*()_+|~=`{}[:";'<>?]/.test(password);
     const isLongEnough = password.length >= 8;
@@ -25,7 +25,7 @@ function Signup() {
     if (!isLongEnough) {
       return { width: '33%', color: '#ef4444', label: t.weak };
     }
-    
+
     if (isLongEnough && (hasUpper && hasSymbol)) {
       return { width: '100%', color: '#22c55e', label: t.strong };
     }
@@ -82,8 +82,8 @@ function Signup() {
     try {
       const res = await fetch("http://localhost:8000/auth/signup", {
         method: "POST",
-        headers: { 
-          "Content-Type": "application/json; charset=UTF-8" 
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8"
         },
         body: JSON.stringify(payload),
       });
@@ -98,7 +98,7 @@ function Signup() {
           "Bu e-posta adresi ile zaten bir hesap oluşturulmuş",
           "Bu e-posta zaten kayıtlı"
         ];
-        
+
         if (collisionMsgs.includes(data.detail)) {
           setErrorMessage(t.email_in_use);
         } else {
@@ -188,12 +188,12 @@ function Signup() {
           {password && (
             <div style={{ marginBottom: '20px', marginTop: '-15px' }}>
               <div className="strength-bar-container">
-                <div 
-                  className="strength-bar" 
-                  style={{ 
-                    width: getStrengthInfo().width, 
-                    backgroundColor: getStrengthInfo().color 
-                  }} 
+                <div
+                  className="strength-bar"
+                  style={{
+                    width: getStrengthInfo().width,
+                    backgroundColor: getStrengthInfo().color
+                  }}
                 />
               </div>
               <div className="strength-text" style={{ color: getStrengthInfo().color }}>

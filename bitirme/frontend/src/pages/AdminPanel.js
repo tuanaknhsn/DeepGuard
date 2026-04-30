@@ -275,11 +275,11 @@ function AdminPanel() {
                           borderRadius: '6px',
                           fontSize: '0.7rem',
                           fontWeight: 'bold',
-                          background: analysis.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)',
-                          color: analysis.result === 'REAL' ? '#4ade80' : '#f87171',
-                          border: `1px solid ${analysis.result === 'REAL' ? '#4ade80' : '#f87171'}`
+                          background: analysis.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : analysis.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+                          color: analysis.result === 'REAL' ? '#4ade80' : analysis.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171',
+                          border: `1px solid ${analysis.result === 'REAL' ? '#4ade80' : analysis.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`
                         }}>
-                          {analysis.result}
+                          {analysis.result === 'REAL' ? t.real : analysis.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
                         </span>
                       </td>
                       <td style={{ padding: '15px' }}>%{(analysis.confidence_score * 100).toFixed(1)}</td>

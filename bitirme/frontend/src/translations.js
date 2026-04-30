@@ -44,7 +44,8 @@ export const translations = {
         // Dashboard Analysis
         total_analysis: "TOPLAM ANALİZ",
         real: "GERÇEK",
-        fake: "DEEPFAKE",
+        fake: "SAHTE",
+        suspicious: "ŞÜPHELİ",
         dropzone_text: "Dosya seçin veya sürükleyin",
         processing: "Yapay Zeka Analiz Ediyor...",
         report_preview: "Raporu İncele",
@@ -171,6 +172,7 @@ export const translations = {
         total_analysis: "TOTAL ANALYSIS",
         real: "REAL",
         fake: "FAKE",
+        suspicious: "SUSPICIOUS",
         dropzone_text: "Select or drag a file",
         processing: "AI is Analyzing...",
         report_preview: "Preview Report",

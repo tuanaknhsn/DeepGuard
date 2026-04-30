@@ -350,7 +350,18 @@ function Dashboard() {
 
     // --- ANALİZ SONUÇ PANELİ (BÜYÜK KUTU) ---
     const isReal = prediction === 'REAL';
-    const resultColor = isReal ? [74, 222, 128] : [248, 113, 113]; // Yeşil / Kırmızı
+    const isSuspicious = prediction === 'SUSPICIOUS';
+    
+    let resultColor = [248, 113, 113]; // Varsayılan Kırmızı (FAKE)
+    let resultText = t.fake;
+
+    if (isReal) {
+      resultColor = [74, 222, 128]; // Yeşil
+      resultText = t.real;
+    } else if (isSuspicious) {
+      resultColor = [245, 158, 11]; // Turuncu/Amber
+      resultText = t.suspicious;
+    }
     
     doc.setFillColor(resultColor[0], resultColor[1], resultColor[2]);
     doc.roundedRect(14, 45, 182, 35, 3, 3, 'F');
@@ -360,7 +371,7 @@ function Dashboard() {
     doc.text(lang === 'tr' ? "ANALİZ SONUCU" : "ANALYSIS RESULT", 105, 55, { align: "center" });
     
     doc.setFontSize(28);
-    doc.text(prediction === 'REAL' ? (lang === 'tr' ? 'GERÇEK' : 'REAL') : (lang === 'tr' ? 'SAHTE' : 'FAKE'), 105, 70, { align: "center" });
+    doc.text(resultText, 105, 70, { align: "center" });
     
     doc.setFontSize(10);
     doc.text(`${lang === 'tr' ? 'Güven Oranı' : 'Confidence'}: %${scoreText}`, 105, 76, { align: "center" });
@@ -376,7 +387,7 @@ function Dashboard() {
         [lang === 'tr' ? 'Model Mimarisi' : 'Model Architecture', data.model_version || 'DeepGuard AI v1.2.0'],
         [lang === 'tr' ? 'Tespit Edilen Yüz' : 'Faces Detected', data.faces_detected || '1'],
         [lang === 'tr' ? 'İşlem Süresi' : 'Processing Speed', data.processing_time ? `${data.processing_time} sn` : '0.85 sn'],
-        [lang === 'tr' ? 'Güvenlik Katmanı' : 'Security Layer', 'SSL + AI-Encryption (JWT & Bcrypt)'],
+        [lang === 'tr' ? 'Güvenlik Katmanı' : 'Security Layer', 'JWT (HS256) + Bcrypt Hashing'],
       ],
       theme: 'striped',
       headStyles: { fillColor: [31, 41, 55], textColor: [255, 255, 255], fontStyle: 'normal' },
@@ -822,8 +833,10 @@ function Dashboard() {
                     <button onClick={() => setAnalysisResult(null)} className="close-btn">✕ {t.close}</button>
                   </div>
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ display: 'inline-block', padding: '20px 40px', borderRadius: '15px', background: analysisResult.prediction === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)', border: `2px solid ${analysisResult.prediction === 'REAL' ? '#4ade80' : '#f87171'}`, marginBottom: '30px' }}>
-                      <h2 style={{ fontSize: '3rem', margin: 0, color: analysisResult.prediction === 'REAL' ? '#4ade80' : '#f87171' }}>{analysisResult.prediction || "ERROR"}</h2>
+                    <div style={{ display: 'inline-block', padding: '20px 40px', borderRadius: '15px', background: analysisResult.prediction === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : analysisResult.prediction === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)', border: `2px solid ${analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`, marginBottom: '30px' }}>
+                      <h2 style={{ fontSize: '3rem', margin: 0, color: analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171' }}>
+                        {analysisResult.prediction === 'REAL' ? t.real : analysisResult.prediction === 'SUSPICIOUS' ? t.suspicious : t.fake}
+                      </h2>
                       <p style={{ fontSize: '1.2rem', margin: '10px 0 0', fontWeight: 'bold' }}>{t.confidence}: %{isNaN(analysisResult.average_score) ? "0.00" : (analysisResult.average_score * 100).toFixed(2)}</p>
                       <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '5px' }}>{t.proc_time}: {analysisResult.processing_time || "0.00"} sn</p>
                     </div>
@@ -851,7 +864,16 @@ function Dashboard() {
                     <p style={{ margin: 0, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{new Date(item.created_at).toLocaleString('tr-TR')}</p>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ color: item.result === 'REAL' ? '#4ade80' : '#f87171', fontWeight: 'bold', background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)', padding: '4px 10px', borderRadius: '100px', fontSize: '0.8rem' }}>%{(item.confidence_score * 100).toFixed(1)} {item.result}</span>
+                    <span style={{ 
+                      color: item.result === 'REAL' ? '#4ade80' : item.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171', 
+                      fontWeight: 'bold', 
+                      background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : item.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)', 
+                      padding: '4px 10px', 
+                      borderRadius: '100px', 
+                      fontSize: '0.8rem' 
+                    }}>
+                      %{(item.confidence_score * 100).toFixed(1)} {item.result === 'REAL' ? t.real : item.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
+                    </span>
                     <button className="primary-btn" style={{ width: 'auto', padding: '5px 12px', fontSize: '0.7rem', background: '#374151' }} onClick={() => handleReportPreview(item)}>📄 {lang === 'tr' ? 'Rapor' : 'Report'}</button>
                     <button className="primary-btn" style={{ width: 'auto', padding: '5px 12px', fontSize: '0.7rem' }} onClick={() => openMedia(item)}>{lang === 'tr' ? 'İncele' : 'Review'}</button>
                     <button className="primary-btn" style={{ width: 'auto', padding: '5px 12px', fontSize: '0.7rem', background: '#b91c1c' }} onClick={() => handleDelete(item.id)}>🗑️ {t.delete}</button>
