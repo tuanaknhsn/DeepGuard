@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import {
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area,
+  PieChart, Pie, Cell
 } from 'recharts';
 import { translations } from "../translations";
 import "../App.css";
@@ -12,15 +13,26 @@ function AdminPanel() {
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [analyses, setAnalyses] = useState([]);
-  const [activeAdminTab, setActiveAdminTab] = useState("users");
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [stats, setStats] = useState({ total_analyses: 0, top_user: "...", total_users: 0, chart_data: [] });
+  const [serverHealth, setServerHealth] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showDemoteModal, setShowDemoteModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
+
+  // New User Form States
+  const [newFirstName, setNewFirstName] = useState("");
+  const [newLastName, setNewLastName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newConfirmPassword, setNewConfirmPassword] = useState("");
+  const [formError, setFormError] = useState("");
 
   const lang = localStorage.getItem("lang") || "tr";
   const t = translations[lang];
@@ -31,6 +43,11 @@ function AdminPanel() {
   const openAdminModal = (user) => {
     setSelectedUser(user);
     setShowAdminModal(true);
+  };
+
+  const openDemoteModal = (user) => {
+    setSelectedUser(user);
+    setShowDemoteModal(true);
   };
 
   const openDeleteModal = (user) => {
@@ -90,6 +107,127 @@ function AdminPanel() {
     }
   };
 
+  const confirmDemoteAdmin = async () => {
+    if (!selectedUser) return;
+
+    const token = localStorage.getItem("token");
+    try {
+      await axios.patch(`http://localhost:8000/admin/users/${selectedUser.id}/demote`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSuccessMessage(`${selectedUser.first_name} ${selectedUser.last_name} ${lang === 'tr' ? 'yetkisi başarıyla kaldırıldı.' : 'privileges successfully revoked.'}`);
+      setShowDemoteModal(false);
+      setShowSuccessModal(true);
+
+      // Veriyi yenile
+      const [usersRes, statsRes, analysesRes] = await Promise.all([
+        axios.get("http://localhost:8000/admin/users", { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get("http://localhost:8000/admin/stats", { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get("http://localhost:8000/admin/analyses", { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+      setUsers(usersRes.data);
+      setStats(statsRes.data);
+      setAnalyses(analysesRes.data);
+    } catch (err) {
+      alert(lang === 'tr' ? "İşlem sırasında bir hata oluştu." : "Error occurred during process.");
+    }
+  };
+
+  const getPasswordStrength = (pass) => {
+    if (!pass) return { width: '0%', color: '#1a1f26', label: '' };
+    const hasUpper = /[A-ZĞÜŞİÖÇ]/.test(pass);
+    const hasSymbol = /[.,!@#$%^&*()_+|~=`{}[:";'<>?]/.test(pass);
+    const isLongEnough = pass.length >= 8;
+
+    if (!isLongEnough) return { width: '33%', color: '#ef4444', label: t.weak };
+    if (hasUpper && hasSymbol) return { width: '100%', color: '#22c55e', label: t.strong };
+    if (hasUpper || hasSymbol) return { width: '66%', color: '#f59e0b', label: t.medium };
+    return { width: '33%', color: '#ef4444', label: t.weak };
+  };
+
+  const handleAddUser = async (e) => {
+    e.preventDefault();
+    setFormError("");
+
+    if (!newFirstName.trim() || !newLastName.trim()) {
+      setFormError(t.name_error);
+      return;
+    }
+
+    const nameRegex = /^[a-zA-ZğüşıöçĞÜŞİÖÇ\s]+$/;
+    if (!nameRegex.test(newFirstName) || !nameRegex.test(newLastName)) {
+      setFormError(t.name_format_error);
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(newEmail)) {
+      setFormError(t.invalid_email);
+      return;
+    }
+
+    const passRegex = /^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:";'<>?]).{8,}$/;
+    if (!passRegex.test(newPassword)) {
+      setFormError(t.pass_short);
+      return;
+    }
+
+    if (newPassword !== newConfirmPassword) {
+      setFormError(t.pass_mismatch);
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    try {
+      await axios.post("http://localhost:8000/admin/users", {
+        first_name: newFirstName,
+        last_name: newLastName,
+        email: newEmail,
+        password: newPassword
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      setSuccessMessage(lang === 'tr' ? "Kullanıcı başarıyla oluşturuldu!" : "User created successfully!");
+      setShowCreateUserModal(false);
+      setShowSuccessModal(true);
+
+      // Formu temizle
+      setNewFirstName("");
+      setNewLastName("");
+      setNewEmail("");
+      setNewPassword("");
+      setNewConfirmPassword("");
+
+      // Veriyi yenile
+      const usersRes = await axios.get("http://localhost:8000/admin/users", { headers: { Authorization: `Bearer ${token}` } });
+      setUsers(usersRes.data);
+    } catch (err) {
+      setFormError(err.response?.data?.detail || (lang === 'tr' ? "Kullanıcı oluşturulurken bir hata oluştu." : "Error creating user."));
+    }
+  };
+
+  useEffect(() => {
+    let interval;
+    const fetchHealth = async () => {
+      const token = localStorage.getItem("token");
+      try {
+        const res = await axios.get("http://localhost:8000/admin/server-health", { 
+          headers: { Authorization: `Bearer ${token}` } 
+        });
+        setServerHealth(res.data);
+      } catch (err) {
+        console.error("Health check error:", err);
+      }
+    };
+
+    if (activeTab === 'status') {
+      fetchHealth();
+      interval = setInterval(fetchHealth, 10000);
+    }
+    return () => clearInterval(interval);
+  }, [activeTab]);
+
   useEffect(() => {
     if (userRole !== "admin") {
       navigate("/dashboard");
@@ -121,8 +259,8 @@ function AdminPanel() {
     <div className="dashboard-layout">
       {/* SIDEBAR */}
       <Sidebar 
-        activeTab={activeAdminTab} 
-        setActiveTab={setActiveAdminTab} 
+        activeTab={activeTab} 
+        setActiveTab={setActiveTab} 
         userRole={userRole} 
         t={t} 
       />
@@ -130,7 +268,12 @@ function AdminPanel() {
       <div className="main-content">
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: '2.2rem' }}>{t.admin_title.split(' ')[0]} <span style={{ color: '#f87171' }}>{t.admin_title.split(' ')[1]}</span></h1>
+            <h1 
+              style={{ margin: 0, fontSize: '2.2rem', cursor: 'pointer' }} 
+              onClick={() => setActiveTab('dashboard')}
+            >
+              {t.admin_title.split(' ')[0]} <span style={{ color: '#f87171' }}>{t.admin_title.split(' ')[1]}</span>
+            </h1>
             <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>{t.welcome}, {userName} 🛡️</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
@@ -139,163 +282,445 @@ function AdminPanel() {
           </div>
         </header>
 
-        <div className="stats-grid">
-          <div className="stat-card" style={{ borderTop: '4px solid #f87171' }}>
-            <p className="stat-label">{t.total_analysis}</p>
-            <h2 className="stat-value">{stats.total_analyses}</h2>
+        {(activeTab === 'dashboard' || activeTab === 'users') && (
+          <div className="stats-grid">
+            <div className="stat-card" style={{ borderTop: '4px solid #f87171' }}>
+              <p className="stat-label">{t.total_analysis}</p>
+              <h2 className="stat-value">{stats.total_analyses}</h2>
+            </div>
+            <div className="stat-card" style={{ borderTop: '4px solid #4ade80' }}>
+              <p className="stat-label">{t.active_user}</p>
+              <h2 className="stat-value" style={{ fontSize: '1.2rem' }}>{stats.top_user}</h2>
+            </div>
+            <div className="stat-card" style={{ borderTop: '4px solid #22d3ee' }}>
+              <p className="stat-label">{t.system_members}</p>
+              <h2 className="stat-value">{stats.total_users}</h2>
+            </div>
           </div>
-          <div className="stat-card" style={{ borderTop: '4px solid #4ade80' }}>
-            <p className="stat-label">{t.active_user}</p>
-            <h2 className="stat-value" style={{ fontSize: '1.2rem' }}>{stats.top_user}</h2>
-          </div>
-          <div className="stat-card" style={{ borderTop: '4px solid #22d3ee' }}>
-            <p className="stat-label">{t.system_members}</p>
-            <h2 className="stat-value">{stats.total_users}</h2>
-          </div>
-        </div>
+        )}
 
-        {/* GRAFİK BÖLÜMÜ */}
-        <div className="stat-card" style={{ marginTop: '30px', padding: '20px', height: '400px' }}>
-          <h3 style={{ marginBottom: '20px', color: '#f87171' }}>{t.analysis_trend}</h3>
-          <ResponsiveContainer width="100%" height="90%">
-            <AreaChart data={stats.chart_data}>
-              <defs>
-                <linearGradient id="colorAnaliz" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f87171" stopOpacity={0.8} />
-                  <stop offset="95%" stopColor="#f87171" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#2d3748" />
-              <XAxis dataKey="name" stroke="#94a3b8" />
-              <YAxis stroke="#94a3b8" />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#1a202c', border: '1px solid #2d3748', color: '#fff' }}
-                itemStyle={{ color: '#f87171' }}
-              />
-              <Area type="monotone" dataKey="analiz" stroke="#f87171" fillOpacity={1} fill="url(#colorAnaliz)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+        {/* GRAFİK BÖLÜMÜ - Sadece Dashboard'da */}
+        {activeTab === 'dashboard' && (
+          <div className="stat-card" style={{ marginTop: '30px', padding: '20px', height: '400px' }}>
+            <h3 style={{ marginBottom: '20px', color: '#f87171' }}>{t.analysis_trend}</h3>
+            <ResponsiveContainer width="100%" height="90%">
+              <AreaChart data={stats.chart_data}>
+                <defs>
+                  <linearGradient id="colorAnaliz" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f87171" stopOpacity={0.8} />
+                    <stop offset="95%" stopColor="#f87171" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#2d3748" />
+                <XAxis dataKey="name" stroke="#94a3b8" />
+                <YAxis stroke="#94a3b8" />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1a202c', border: '1px solid #2d3748', color: '#fff' }}
+                  itemStyle={{ color: '#f87171' }}
+                />
+                <Area type="monotone" dataKey="analiz" stroke="#f87171" fillOpacity={1} fill="url(#colorAnaliz)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
 
-        <div className="history-container" style={{ marginTop: '30px' }}>
-          <h3 style={{ marginBottom: '20px', color: '#f87171' }}>
-            {activeAdminTab === 'users' ? t.user_list : t.all_analyses}
-          </h3>
-          {loading ? (
-            <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>{t.loading}</div>
-          ) : activeAdminTab === 'users' ? (
-            <div className="admin-table-container" style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', color: 'white', minWidth: '800px' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid #2d3748' }}>
-                    <th style={{ padding: '15px' }}>{t.id}</th>
-                    <th style={{ padding: '15px' }}>{t.full_name}</th>
-                    <th style={{ padding: '15px' }}>{t.email}</th>
-                    <th style={{ padding: '15px' }}>{t.role}</th>
-                    <th style={{ padding: '15px' }}>{t.last_activity}</th>
-                    <th style={{ padding: '15px' }}>{t.reg_date}</th>
-                    <th style={{ padding: '15px' }}>{t.actions}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map(u => (
-                    <tr key={u.id} style={{ borderBottom: '1px solid #1a202c' }}>
-                      <td style={{ padding: '15px' }}>{u.id}</td>
-                      <td style={{ padding: '15px' }}>{u.first_name} {u.last_name}</td>
-                      <td style={{ padding: '15px' }}>{u.email}</td>
-                      <td style={{ padding: '15px' }}>
-                        <span style={{
-                          padding: '4px 8px',
-                          borderRadius: '6px',
-                          fontSize: '0.7rem',
-                          fontWeight: 'bold',
-                          background: u.role === 'admin' ? 'rgba(248, 113, 113, 0.1)' : 'rgba(99, 102, 241, 0.1)',
-                          color: u.role === 'admin' ? '#f87171' : '#6366f1',
-                          border: `1px solid ${u.role === 'admin' ? '#f87171' : '#6366f1'}`
-                        }}>
-                          {u.role ? u.role.toUpperCase() : "USER"}
-                        </span>
-                      </td>
-                      <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
-                        {u.last_analysis ? new Date(u.last_analysis).toLocaleString('tr-TR') : t.no_action}
-                      </td>
-                      <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
-                        {new Date(u.created_at).toLocaleDateString('tr-TR')}
-                      </td>
-                      <td style={{ padding: '15px' }}>
-                        {u.role !== 'admin' && (
+        {/* SUNUCU DURUMU BÖLÜMÜ */}
+        {activeTab === 'status' && serverHealth && (
+          <div className="history-container" style={{ marginTop: '30px' }}>
+            <h3 style={{ marginBottom: '30px', color: '#f87171' }}>{t.admin_status || "Sunucu Sağlık Raporu"}</h3>
+            
+            <div className="stats-grid">
+              {/* CPU GAUGE */}
+              <div className="stat-card" style={{ textAlign: 'center', position: 'relative' }}>
+                <p className="stat-label">CPU {t.usage || "KULLANIMI"}</p>
+                <div style={{ height: '180px', width: '100%' }}>
+                  <ResponsiveContainer>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { value: serverHealth.cpu },
+                          { value: 100 - serverHealth.cpu }
+                        ]}
+                        startAngle={180}
+                        endAngle={0}
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={0}
+                        dataKey="value"
+                      >
+                        <Cell fill="#f87171" stroke="none" />
+                        <Cell fill="#1a1f26" stroke="none" />
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div style={{ position: 'absolute', top: '105px', left: '50%', transform: 'translateX(-50%)', fontSize: '1.5rem', fontWeight: 'bold' }}>
+                    %{serverHealth.cpu.toFixed(0)}
+                  </div>
+                </div>
+              </div>
+
+              {/* RAM GAUGE */}
+              <div className="stat-card" style={{ textAlign: 'center', position: 'relative' }}>
+                <p className="stat-label">RAM {t.usage || "KULLANIMI"}</p>
+                <div style={{ height: '180px', width: '100%' }}>
+                  <ResponsiveContainer>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { value: serverHealth.ram },
+                          { value: 100 - serverHealth.ram }
+                        ]}
+                        startAngle={180}
+                        endAngle={0}
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={0}
+                        dataKey="value"
+                      >
+                        <Cell fill="#22d3ee" stroke="none" />
+                        <Cell fill="#1a1f26" stroke="none" />
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div style={{ position: 'absolute', top: '105px', left: '50%', transform: 'translateX(-50%)', fontSize: '1.5rem', fontWeight: 'bold' }}>
+                    %{serverHealth.ram.toFixed(0)}
+                  </div>
+                </div>
+              </div>
+
+              {/* DISK GAUGE */}
+              <div className="stat-card" style={{ textAlign: 'center', position: 'relative' }}>
+                <p className="stat-label">DISK {t.usage || "DOLULUK"}</p>
+                <div style={{ height: '180px', width: '100%' }}>
+                  <ResponsiveContainer>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { value: serverHealth.disk },
+                          { value: 100 - serverHealth.disk }
+                        ]}
+                        startAngle={180}
+                        endAngle={0}
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={0}
+                        dataKey="value"
+                      >
+                        <Cell fill="#4ade80" stroke="none" />
+                        <Cell fill="#1a1f26" stroke="none" />
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div style={{ position: 'absolute', top: '105px', left: '50%', transform: 'translateX(-50%)', fontSize: '1.5rem', fontWeight: 'bold' }}>
+                    %{serverHealth.disk.toFixed(0)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '20px' }}>
+              <div className="stat-card">
+                <h4 style={{ color: '#f87171', marginBottom: '20px', fontSize: '0.9rem' }}>🛡️ {t.system_status || "Sistem Servisleri"}</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>API Gateway</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="led-status led-green"></div>
+                      <span style={{ fontSize: '0.8rem', color: '#4ade80' }}>ONLINE</span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Database (SQL)</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className={`led-status ${serverHealth.db_status === 'ONLINE' ? 'led-green' : 'led-red'}`}></div>
+                      <span style={{ fontSize: '0.8rem', color: serverHealth.db_status === 'ONLINE' ? '#4ade80' : '#f87171' }}>{serverHealth.db_status}</span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>AI Analysis Model</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className={`led-status ${serverHealth.ai_status === 'ONLINE' ? 'led-green' : 'led-red'}`}></div>
+                      <span style={{ fontSize: '0.8rem', color: serverHealth.ai_status === 'ONLINE' ? '#4ade80' : '#f87171' }}>{serverHealth.ai_status}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <h4 style={{ color: '#f87171', marginBottom: '20px', fontSize: '0.9rem' }}>ℹ️ {t.server_info || "Sunucu Bilgileri"}</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Uptime:</span>
+                    <span style={{ fontWeight: 'bold' }}>
+                      {Math.floor(serverHealth.uptime_seconds / 3600)}h {Math.floor((serverHealth.uptime_seconds % 3600) / 60)}m
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Uploads Size:</span>
+                    <span style={{ fontWeight: 'bold' }}>{(serverHealth.uploads_size_bytes / (1024 * 1024)).toFixed(2)} MB</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Disk Free:</span>
+                    <span style={{ fontWeight: 'bold', color: '#4ade80' }}>{serverHealth.disk_free_gb} GB</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TABLO BÖLÜMÜ - Kullanıcılar veya Analizler */}
+        {(activeTab === 'users' || activeTab === 'analyses') && (
+          <div className="history-container" style={{ marginTop: '30px' }}>
+            <h3 style={{ marginBottom: '20px', color: '#f87171' }}>
+              {activeTab === 'users' ? t.user_list : t.all_analyses}
+            </h3>
+            {loading ? (
+              <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>{t.loading}</div>
+            ) : activeTab === 'users' ? (
+              <div className="admin-table-container" style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', color: 'white', minWidth: '800px' }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', borderBottom: '1px solid #2d3748' }}>
+                      <th style={{ padding: '15px' }}>{t.id}</th>
+                      <th style={{ padding: '15px' }}>{t.full_name}</th>
+                      <th style={{ padding: '15px' }}>{t.email}</th>
+                      <th style={{ padding: '15px' }}>{t.role}</th>
+                      <th style={{ padding: '15px' }}>{t.last_activity}</th>
+                      <th style={{ padding: '15px' }}>{t.reg_date}</th>
+                      <th style={{ padding: '15px' }}>{t.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map(u => (
+                      <tr key={u.id} style={{ borderBottom: '1px solid #1a202c' }}>
+                        <td style={{ padding: '15px' }}>{u.id}</td>
+                        <td style={{ padding: '15px' }}>{u.first_name} {u.last_name}</td>
+                        <td style={{ padding: '15px' }}>{u.email}</td>
+                        <td style={{ padding: '15px' }}>
+                          <span style={{
+                            padding: '4px 8px',
+                            borderRadius: '6px',
+                            fontSize: '0.7rem',
+                            fontWeight: 'bold',
+                            background: u.role === 'admin' ? 'rgba(248, 113, 113, 0.1)' : 'rgba(99, 102, 241, 0.1)',
+                            color: u.role === 'admin' ? '#f87171' : '#6366f1',
+                            border: `1px solid ${u.role === 'admin' ? '#f87171' : '#6366f1'}`
+                          }}>
+                            {u.role ? u.role.toUpperCase() : "USER"}
+                          </span>
+                        </td>
+                        <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
+                          {u.last_analysis ? new Date(u.last_analysis).toLocaleString('tr-TR') : t.no_action}
+                        </td>
+                        <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
+                          {new Date(u.created_at).toLocaleDateString('tr-TR')}
+                        </td>
+                        <td style={{ padding: '15px' }}>
                           <div style={{ display: 'flex', gap: '8px' }}>
+                            {u.role === 'user' ? (
+                              <button
+                                className="primary-btn"
+                                style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem' }}
+                                onClick={() => openAdminModal(u)}
+                              >
+                                {t.make_admin}
+                              </button>
+                            ) : (
+                              <button
+                                className="primary-btn"
+                                style={{ 
+                                  width: 'auto', 
+                                  padding: '5px 15px', 
+                                  fontSize: '0.7rem', 
+                                  background: '#f59e0b',
+                                  opacity: u.email === localStorage.getItem("email") ? 0.5 : 1,
+                                  cursor: u.email === localStorage.getItem("email") ? 'not-allowed' : 'pointer'
+                                }}
+                                disabled={u.email === localStorage.getItem("email")}
+                                onClick={() => openDemoteModal(u)}
+                              >
+                                {t.demote_admin}
+                              </button>
+                            )}
                             <button
                               className="primary-btn"
-                              style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem' }}
-                              onClick={() => openAdminModal(u)}
-                            >
-                              {t.make_admin}
-                            </button>
-                            <button
-                              className="primary-btn"
-                              style={{ width: 'auto', padding: '5px 15px', fontSize: '0.7rem', background: '#b91c1c' }}
+                              style={{ 
+                                width: 'auto', 
+                                padding: '5px 15px', 
+                                fontSize: '0.7rem', 
+                                background: '#b91c1c',
+                                opacity: u.email === localStorage.getItem("email") ? 0.5 : 1,
+                                cursor: u.email === localStorage.getItem("email") ? 'not-allowed' : 'pointer'
+                              }}
+                              disabled={u.email === localStorage.getItem("email")}
                               onClick={() => openDeleteModal(u)}
                             >
                               {t.delete}
                             </button>
                           </div>
-                        )}
-                      </td>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="admin-table-container" style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', color: 'white', minWidth: '900px' }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', borderBottom: '1px solid #2d3748' }}>
+                      <th style={{ padding: '15px' }}>{t.id}</th>
+                      <th style={{ padding: '15px' }}>{t.user}</th>
+                      <th style={{ padding: '15px' }}>{t.result}</th>
+                      <th style={{ padding: '15px' }}>{t.confidence_short}</th>
+                      <th style={{ padding: '15px' }}>{t.face_count}</th>
+                      <th style={{ padding: '15px' }}>{t.duration}</th>
+                      <th style={{ padding: '15px' }}>{t.date}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="admin-table-container" style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', color: 'white', minWidth: '900px' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid #2d3748' }}>
-                    <th style={{ padding: '15px' }}>{t.id}</th>
-                    <th style={{ padding: '15px' }}>{t.user}</th>
-                    <th style={{ padding: '15px' }}>{t.result}</th>
-                    <th style={{ padding: '15px' }}>{t.confidence_short}</th>
-                    <th style={{ padding: '15px' }}>{t.face_count}</th>
-                    <th style={{ padding: '15px' }}>{t.duration}</th>
-                    <th style={{ padding: '15px' }}>{t.date}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {analyses.map(analysis => (
-                    <tr key={analysis.id} style={{ borderBottom: '1px solid #1a202c' }}>
-                      <td style={{ padding: '15px' }}>{analysis.id}</td>
-                      <td style={{ padding: '15px' }}>
-                        <div style={{ fontWeight: 'bold' }}>{analysis.user_name}</div>
-                        <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{analysis.user_email}</div>
-                      </td>
-                      <td style={{ padding: '15px' }}>
-                        <span style={{
-                          padding: '4px 8px',
-                          borderRadius: '6px',
-                          fontSize: '0.7rem',
-                          fontWeight: 'bold',
-                          background: analysis.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : analysis.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)',
-                          color: analysis.result === 'REAL' ? '#4ade80' : analysis.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171',
-                          border: `1px solid ${analysis.result === 'REAL' ? '#4ade80' : analysis.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`
-                        }}>
-                          {analysis.result === 'REAL' ? t.real : analysis.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
-                        </span>
-                      </td>
-                      <td style={{ padding: '15px' }}>%{(analysis.confidence_score * 100).toFixed(1)}</td>
-                      <td style={{ padding: '15px' }}>{analysis.faces_detected}</td>
-                      <td style={{ padding: '15px' }}>{analysis.processing_time} sn</td>
-                      <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
-                        {new Date(analysis.created_at).toLocaleString('tr-TR')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                  </thead>
+                  <tbody>
+                    {analyses.map(analysis => (
+                      <tr key={analysis.id} style={{ borderBottom: '1px solid #1a202c' }}>
+                        <td style={{ padding: '15px' }}>{analysis.id}</td>
+                        <td style={{ padding: '15px' }}>
+                          <div style={{ fontWeight: 'bold' }}>{analysis.user_name}</div>
+                          <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{analysis.user_email}</div>
+                        </td>
+                        <td style={{ padding: '15px' }}>
+                          <span style={{
+                            padding: '4px 8px',
+                            borderRadius: '6px',
+                            fontSize: '0.7rem',
+                            fontWeight: 'bold',
+                            background: analysis.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : analysis.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+                            color: analysis.result === 'REAL' ? '#4ade80' : analysis.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171',
+                            border: `1px solid ${analysis.result === 'REAL' ? '#4ade80' : analysis.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`
+                          }}>
+                            {analysis.result === 'REAL' ? t.real : analysis.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
+                          </span>
+                        </td>
+                        <td style={{ padding: '15px' }}>%{(analysis.confidence_score * 100).toFixed(1)}</td>
+                        <td style={{ padding: '15px' }}>{analysis.faces_detected}</td>
+                        <td style={{ padding: '15px' }}>{analysis.processing_time} sn</td>
+                        <td style={{ padding: '15px', fontSize: '0.8rem', color: '#94a3b8' }}>
+                          {new Date(analysis.created_at).toLocaleString('tr-TR')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* YÜZEN EKLEME BUTONU */}
+        {activeTab === 'users' && (
+          <button 
+            className="floating-add-btn"
+            onClick={() => setShowCreateUserModal(true)}
+            title={t.add_user || "Kullanıcı Ekle"}
+          >
+            +
+          </button>
+        )}
       </div>
+
+      {/* KULLANICI EKLEME MODAL */}
+      {showCreateUserModal && (
+        <div className="modal-overlay">
+          <div className="modal-content glass-modal" style={{ maxWidth: '500px', textAlign: 'left' }}>
+            <h3 style={{ color: '#f87171', marginBottom: '25px', textAlign: 'center' }}>{t.add_user || "Yeni Kullanıcı Oluştur"}</h3>
+            
+            {formError && (
+              <div className="auth-error-msg" style={{ marginBottom: '20px', textAlign: 'center' }}>{formError}</div>
+            )}
+
+            <form onSubmit={handleAddUser}>
+              <div style={{ display: 'flex', gap: '15px' }}>
+                <div className="input-group" style={{ flex: 1 }}>
+                  <label>{t.first_name}</label>
+                  <input
+                    type="text"
+                    placeholder={t.first_name_placeholder}
+                    value={newFirstName}
+                    onChange={(e) => setNewFirstName(e.target.value)}
+                  />
+                </div>
+                <div className="input-group" style={{ flex: 1 }}>
+                  <label>{t.last_name}</label>
+                  <input
+                    type="text"
+                    placeholder={t.last_name_placeholder}
+                    value={newLastName}
+                    onChange={(e) => setNewLastName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="input-group">
+                <label>{t.email}</label>
+                <input
+                  type="email"
+                  placeholder={t.email_placeholder}
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                />
+              </div>
+
+              <div className="input-group">
+                <label>{t.password}</label>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+
+              {newPassword && (
+                <div style={{ marginBottom: '20px', marginTop: '-15px' }}>
+                  <div className="strength-bar-container">
+                    <div
+                      className="strength-bar"
+                      style={{
+                        width: getPasswordStrength(newPassword).width,
+                        backgroundColor: getPasswordStrength(newPassword).color
+                      }}
+                    />
+                  </div>
+                  <div className="strength-text" style={{ color: getPasswordStrength(newPassword).color }}>
+                    {getPasswordStrength(newPassword).label}
+                  </div>
+                </div>
+              )}
+
+              <div className="input-group">
+                <label>{t.confirm_password}</label>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  value={newConfirmPassword}
+                  onChange={(e) => setNewConfirmPassword(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
+                <button type="submit" className="primary-btn" style={{ flex: 1 }}>{t.signup}</button>
+                <button 
+                  type="button" 
+                  className="primary-btn" 
+                  style={{ flex: 1, background: '#374151' }}
+                  onClick={() => setShowCreateUserModal(false)}
+                >
+                  {t.cancel}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* YETKİ ONAY MODAL (ÖZEL TASARIM) */}
       {showAdminModal && selectedUser && (
@@ -327,7 +752,35 @@ function AdminPanel() {
         </div>
       )}
 
-      {/* SİLME ONAY MODAL */}
+      {/* YETKİ KALDIRMA ONAY MODAL */}
+      {showDemoteModal && selectedUser && (
+        <div className="modal-overlay">
+          <div className="modal-content glass-modal">
+            <div style={{ fontSize: '3rem', marginBottom: '15px' }}>📉</div>
+            <h3 style={{ color: '#f59e0b' }}>{t.auth_change}</h3>
+            <p style={{ marginTop: '15px', color: 'var(--text-muted)' }}>
+              <strong>{selectedUser.first_name} {selectedUser.last_name}</strong> {t.demote_confirm}
+            </p>
+
+            <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
+              <button
+                className="primary-btn"
+                style={{ background: '#f59e0b', border: 'none' }}
+                onClick={confirmDemoteAdmin}
+              >
+                {t.yes_confirm}
+              </button>
+              <button
+                className="primary-btn"
+                style={{ background: '#374151', border: 'none' }}
+                onClick={() => setShowDemoteModal(false)}
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showDeleteModal && selectedUser && (
         <div className="modal-overlay">
           <div className="modal-content glass-modal">

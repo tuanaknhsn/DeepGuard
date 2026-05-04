@@ -31,3 +31,4 @@ class Analysis(Base):
     model_version = Column(String(50))         # Kullanılan modelin versiyonu
     is_deleted = Column(Boolean, default=False) # Silindi mi?
     deleted_at = Column(TIMESTAMP, nullable=True) # Ne zaman silindi?
+    is_favorite = Column(Boolean, default=False) # Favorilere eklendi mi?

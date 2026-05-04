@@ -1,25 +1,28 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import { translations } from "../translations";
 import "../App.css";
 
 function About() {
+  const navigate = useNavigate();
   const lang = localStorage.getItem("lang") || "tr";
   const t = translations[lang];
   const userRole = localStorage.getItem("userRole");
+  const userName = localStorage.getItem("userName") || "Kullanıcı";
 
   const techStack = [
-    { name: "FastAPI", desc: "Yüksek performanslı Python backend framework'ü.", icon: "⚡" },
-    { name: "React", desc: "Modern ve hızlı kullanıcı arayüzü kütüphanesi.", icon: "⚛️" },
-    { name: "MTCNN", desc: "Gelişmiş yüz tespiti ve hizalama kütüphanesi.", icon: "👤" },
-    { name: "TensorFlow", desc: "Deepfake tespiti için kullanılan derin öğrenme modeli.", icon: "🧠" },
-    { name: "PostgreSQL", desc: "Güvenli ve ölçeklenebilir ilişkisel veritabanı.", icon: "🐘" },
+    { name: "FastAPI", desc: t.tech_fastapi, icon: "⚡" },
+    { name: "React", desc: t.tech_react, icon: "⚛️" },
+    { name: "MTCNN", desc: t.tech_mtcnn, icon: "👤" },
+    { name: "TensorFlow", desc: t.tech_tf, icon: "🧠" },
+    { name: "PostgreSQL", desc: t.tech_pg, icon: "🐘" },
   ];
 
   const steps = [
-    { id: 1, title: "Medya Yükleme", desc: "Analiz etmek istediğiniz fotoğraf veya videoyu sisteme güvenli bir şekilde yüklersiniz.", icon: "📤" },
-    { id: 2, title: "Yapay Zeka Analizi", desc: "MTCNN ile yüzler tespit edilir ve TensorFlow tabanlı modelimiz tarafından analiz edilir.", icon: "🤖" },
-    { id: 3, title: "Sonuç ve Raporlama", desc: "Sistem, medyanın gerçek mi yoksa sahte mi olduğunu belirleyip detaylı bir rapor sunar.", icon: "📄" },
+    { id: 1, title: t.step1_title, desc: t.step1_desc, icon: "📤" },
+    { id: 2, title: t.step2_title, desc: t.step2_desc, icon: "🤖" },
+    { id: 3, title: t.step3_title, desc: t.step3_desc, icon: "📄" },
   ];
 
   const team = [
@@ -40,8 +43,12 @@ function About() {
       <div className="main-content">
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: '2.2rem' }}>Proje <span style={{ color: '#a855f7' }}>Hakkında</span></h1>
-            <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>DeepGuard'ın arkasındaki vizyon ve teknoloji.</p>
+            <h1 style={{ margin: 0, fontSize: '2.2rem', color: 'var(--text-main)' }}>{t.about_title} <span style={{ color: '#a855f7' }}>{t.about_subtitle}</span></h1>
+            <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>{t.welcome}, {userName} 👋</p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+            <span style={{ color: '#4ade80', fontSize: '0.8rem' }}>● {t.api_online}</span>
+            <button className="auth-tab" style={{ padding: '5px 15px', border: '1px solid #2d3748' }} onClick={() => { localStorage.clear(); navigate("/") }}>{t.logout}</button>
           </div>
         </header>
 
@@ -52,11 +59,9 @@ function About() {
             border: '1px solid rgba(168, 85, 247, 0.2)',
             padding: '40px'
           }}>
-            <h2 style={{ color: '#a855f7', marginBottom: '20px' }}>Vizyonumuz</h2>
+            <h2 style={{ color: '#a855f7', marginBottom: '20px' }}>{t.vision_title}</h2>
             <p style={{ fontSize: '1.1rem', lineHeight: '1.8', color: '#e2e8f0' }}>
-              DeepGuard, dijital çağın en büyük tehditlerinden biri olan deepfake teknolojisine karşı geliştirilmiş 
-              gelişmiş bir savunma kalkanıdır. Misyonumuz, bilginin doğruluğunu korumak ve dijital medyanın 
-              manipüle edilmesini önlemek amacıyla, herkesin erişebileceği, hızlı ve güvenilir bir analiz platformu sunmaktır.
+              {t.vision_text}
             </p>
           </div>
         </section>
@@ -65,7 +70,7 @@ function About() {
         <section style={{ marginBottom: '60px' }}>
           <h2 style={{ marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '15px' }}>
             <span style={{ background: '#22d3ee', width: '10px', height: '30px', borderRadius: '5px' }}></span>
-            Teknik Altyapı
+            {t.tech_title}
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
             {techStack.map((tech) => (
@@ -87,7 +92,7 @@ function About() {
         <section style={{ marginBottom: '60px' }}>
           <h2 style={{ marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '15px' }}>
             <span style={{ background: '#a855f7', width: '10px', height: '30px', borderRadius: '5px' }}></span>
-            Nasıl Çalışır?
+            {t.how_it_works}
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', justifyContent: 'center', position: 'relative' }}>
             {steps.map((step, index) => (
@@ -126,7 +131,7 @@ function About() {
         <section style={{ marginBottom: '60px' }}>
           <h2 style={{ marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '15px' }}>
             <span style={{ background: '#ec4899', width: '10px', height: '30px', borderRadius: '5px' }}></span>
-            Geliştirici Ekip
+            {t.dev_team}
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '30px' }}>
             {team.map((member) => (
@@ -165,11 +170,9 @@ function About() {
           }}>
             <span style={{ fontSize: '1.2rem' }}>⚠️</span>
             <div>
-              <h4 style={{ margin: '0 0 5px 0', color: '#f87171' }}>Sorumluluk Reddi</h4>
+              <h4 style={{ margin: '0 0 5px 0', color: '#f87171' }}>{t.disclaimer_title}</h4>
               <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-                DeepGuard tarafından sunulan analiz sonuçları yapay zeka modellerine dayanmaktadır ve hata payı içerebilir. 
-                Bu sonuçlar kesin kanıt olarak değil, bir gösterge olarak değerlendirilmelidir. Platform, yapılan analizlerin 
-                doğurabileceği sonuçlardan sorumlu tutulamaz.
+                {t.disclaimer_text}
               </p>
             </div>
           </div>

@@ -103,7 +103,24 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
-        return {"message": "Kayıt başarılı", "user_id": new_user.id}
+
+        # OTOMATİK GİRİŞ İÇİN TOKEN OLUŞTURMA
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        token = jwt.encode(
+            {"sub": str(new_user.id), "role": new_user.role, "exp": expire},
+            SECRET_KEY,
+            algorithm=ALGORITHM
+        )
+
+        return {
+            "message": "Kayıt başarılı",
+            "access_token": token,
+            "token_type": "bearer",
+            "user_id": new_user.id,
+            "full_name": f"{new_user.first_name} {new_user.last_name}",
+            "email": new_user.email,
+            "role": new_user.role
+        }
     except Exception as e:
         db.rollback()
         print(f"Veritabanı Kayıt Hatası: {e}")

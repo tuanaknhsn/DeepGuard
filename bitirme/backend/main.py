@@ -12,7 +12,10 @@ from PIL import Image
 import tempfile
 import os
 import time 
+import psutil
 
+# Sunucu başlangıç zamanı (Uptime için)
+start_time = time.time()
 from database import engine, SessionLocal
 import models
 
@@ -58,7 +61,7 @@ app.include_router(auth_router, prefix="/auth")
 # ANALYSIS ENDPOINTS
 # =====================================================
 
-# 1. GEÇMİŞ LİSTESİ (Silinmemişler)
+# History List (Non-deleted)
 @app.get("/analysis/history")
 async def get_history(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     return db.query(models.Analysis).filter(
@@ -66,7 +69,7 @@ async def get_history(user_id: int = Depends(get_current_user_id), db: Session =
         models.Analysis.is_deleted == False
     ).order_by(models.Analysis.created_at.desc()).all()
 
-# 2. ÇÖPE AT (Soft Delete)
+# Trash (Soft Delete)
 @app.delete("/analysis/{analysis_id}")
 async def delete_analysis(analysis_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     analysis = db.query(models.Analysis).filter(
@@ -82,12 +85,12 @@ async def delete_analysis(analysis_id: int, user_id: int = Depends(get_current_u
     db.commit()
     return {"message": "Çöp kutusuna taşındı"}
 
-# 3. ÇÖP KUTUSUNU GETİR
-@app.get("/analysis/recently-deleted")
-async def get_recently_deleted(days: int = 30, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+# Get Trash Bin
+@app.get("/analysis/trash")
+async def get_trash(days: int = 30, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     threshold_date = datetime.utcnow() - timedelta(days=days)
     
-    # Süresi dolanları temizle
+    # Clear expired items
     expired_items = db.query(models.Analysis).filter(
         models.Analysis.user_id == user_id,
         models.Analysis.is_deleted == True,
@@ -108,7 +111,7 @@ async def get_recently_deleted(days: int = 30, user_id: int = Depends(get_curren
         models.Analysis.is_deleted == True
     ).order_by(models.Analysis.deleted_at.desc()).all()
 
-# 4. GERİ YÜKLE (Restore)
+# Restore Analysis
 @app.post("/analysis/restore/{analysis_id}")
 async def restore_analysis(analysis_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     analysis = db.query(models.Analysis).filter(
@@ -125,7 +128,7 @@ async def restore_analysis(analysis_id: int, user_id: int = Depends(get_current_
     db.commit()
     return {"message": "Analiz geri yüklendi"}
 
-# 5. KALICI SİL (Manuel)
+# Permanent Delete (Manual)
 @app.delete("/analysis/permanent/{analysis_id}")
 async def permanent_delete(analysis_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     analysis = db.query(models.Analysis).filter(
@@ -139,7 +142,34 @@ async def permanent_delete(analysis_id: int, user_id: int = Depends(get_current_
             os.remove(analysis.file_path)
         db.delete(analysis)
         db.commit()
-    return {"message": "Kalıcı olarak silindi."}
+    return {"message": "Kalıcı olarak silindi"}
+
+# Toggle Favorite
+@app.patch("/analysis/favorite/{analysis_id}")
+async def toggle_favorite(analysis_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    """Toggles the favorite status of an analysis record"""
+    analysis = db.query(models.Analysis).filter(
+        models.Analysis.id == analysis_id, 
+        models.Analysis.user_id == user_id
+    ).first()
+
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı")
+
+    analysis.is_favorite = not analysis.is_favorite
+    db.commit()
+    db.refresh(analysis)
+    return {"message": "Favori durumu güncellendi", "is_favorite": analysis.is_favorite}
+
+# Get Favorites
+@app.get("/analysis/favorites")
+async def get_favorites(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    """Lists only favorited analysis records"""
+    return db.query(models.Analysis).filter(
+        models.Analysis.user_id == user_id, 
+        models.Analysis.is_favorite == True,
+        models.Analysis.is_deleted == False
+    ).order_by(models.Analysis.created_at.desc()).all()
 
 # =====================================================
 # ADMIN ENDPOINTS
@@ -147,7 +177,7 @@ async def permanent_delete(analysis_id: int, user_id: int = Depends(get_current_
 
 @app.get("/admin/users")
 async def get_all_users(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
-    """Tüm kayıtlı kullanıcıları ve son analiz tarihlerini listeler (Sadece Admin)"""
+    """Lists all registered users and their last analysis dates (Admin only)"""
     results = db.query(
         models.User,
         func.max(models.Analysis.created_at).label("last_analysis")
@@ -167,10 +197,10 @@ async def get_all_users(admin_data: dict = Depends(admin_required), db: Session 
 
 @app.get("/admin/stats")
 async def get_admin_stats(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
-    """Sistem genelindeki istatistikleri döndürür"""
+    """Returns system-wide statistics"""
     total_analyses = db.query(func.count(models.Analysis.id)).scalar()
     
-    # En çok analiz yapan kişi
+    # Top contributor
     top_user_query = db.query(
         models.User.first_name, 
         models.User.last_name, 
@@ -179,13 +209,13 @@ async def get_admin_stats(admin_data: dict = Depends(admin_required), db: Sessio
     
     top_user = f"{top_user_query[0]} {top_user_query[1]} ({top_user_query[2]})" if top_user_query else "Henüz yok"
 
-    # Grafik verisi: Aylık analiz sayıları
+    # Monthly analysis stats for chart
     monthly_stats = db.query(
         func.to_char(models.Analysis.created_at, 'Mon').label('month'),
         func.count(models.Analysis.id).label('count')
     ).group_by('month').all()
     
-    # Veriyi frontend için uygun formata getiriyoruz
+    # Format data for frontend
     chart_data = [{"name": m, "analiz": c} for m, c in monthly_stats]
 
     return {
@@ -197,7 +227,7 @@ async def get_admin_stats(admin_data: dict = Depends(admin_required), db: Sessio
 
 @app.patch("/admin/users/{user_id}/make-admin")
 async def make_admin(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
-    """Belirtilen kullanıcıyı admin yapar"""
+    """Promotes a user to admin role"""
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
@@ -206,14 +236,31 @@ async def make_admin(user_id: int, admin_data: dict = Depends(admin_required), d
     db.commit()
     return {"message": f"{user.first_name} {user.last_name} artık bir admin."}
 
-@app.delete("/admin/users/{user_id}")
-async def delete_user(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
-    """Belirtilen kullanıcıyı ve ona ait analizleri sistemden tamamen siler"""
+@app.patch("/admin/users/{user_id}/demote")
+async def demote_admin(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Demotes an admin to user role"""
+    current_admin_id = int(admin_data.get("sub"))
+    
+    # Kendi yetkisini kaldırmasını engelle
+    if current_admin_id == user_id:
+        raise HTTPException(status_code=400, detail="Kendi yöneticilik yetkinizi kaldıramazsınız!")
+
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
     
-    # Kullanıcıya bağlı analizleri de silmek iyi bir pratiktir (cascade silme yoksa)
+    user.role = "user"
+    db.commit()
+    return {"message": "Kullanıcı yetkisi başarıyla kaldırıldı"}
+
+@app.delete("/admin/users/{user_id}")
+async def delete_user(user_id: int, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Permanently deletes a user and their analyses from the system"""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    
+    # Delete associated analyses (good practice if no cascade delete)
     db.query(models.Analysis).filter(models.Analysis.user_id == user_id).delete()
     
     db.delete(user)
@@ -222,7 +269,7 @@ async def delete_user(user_id: int, admin_data: dict = Depends(admin_required), 
 
 @app.post("/admin/users")
 async def admin_create_user(user: UserCreate, admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
-    """Admin tarafından yeni kullanıcı oluşturma"""
+    """Admin functionality for creating a new user"""
     existing_user = db.query(models.User).filter(models.User.email == user.email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Bu e-posta zaten kayıtlı")
@@ -242,7 +289,7 @@ async def admin_create_user(user: UserCreate, admin_data: dict = Depends(admin_r
 
 @app.get("/admin/analyses")
 async def get_all_analyses(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
-    """Sistemdeki tüm analizleri listeler (Sadece Admin)"""
+    """Lists all analyses in the system (Admin only)"""
     results = db.query(models.Analysis, models.User).join(models.User).order_by(models.Analysis.created_at.desc()).all()
     
     return [
@@ -258,6 +305,53 @@ async def get_all_analyses(admin_data: dict = Depends(admin_required), db: Sessi
             "processing_time": a.processing_time
         } for a, u in results
     ]
+
+# --- Sunucu Sağlık Yardımcı Fonksiyonu ---
+def get_dir_size(path='uploads'):
+    total_size = 0
+    try:
+        if not os.path.exists(path):
+            return 0
+        for dirpath, dirnames, filenames in os.walk(path):
+            for f in filenames:
+                fp = os.path.join(dirpath, f)
+                total_size += os.path.getsize(fp)
+    except:
+        pass
+    return total_size
+
+@app.get("/admin/server-health")
+async def get_server_health(admin_data: dict = Depends(admin_required), db: Session = Depends(get_db)):
+    """Returns detailed server health metrics (Admin only)"""
+    cpu_usage = psutil.cpu_percent(interval=None) # Anlık veri
+    memory = psutil.virtual_memory()
+    disk = psutil.disk_usage('/')
+    
+    uptime_seconds = int(time.time() - start_time)
+    
+    # Model kontrolü
+    ai_status = "ONLINE" if detector else "OFFLINE"
+    
+    # DB kontrolü
+    db_status = "ONLINE"
+    try:
+        db.execute("SELECT 1")
+    except:
+        db_status = "OFFLINE"
+        
+    uploads_size = get_dir_size()
+    
+    return {
+        "cpu": cpu_usage,
+        "ram": memory.percent,
+        "disk": disk.percent,
+        "disk_free_gb": round(disk.free / (1024**3), 2),
+        "uptime_seconds": uptime_seconds,
+        "ai_status": ai_status,
+        "db_status": db_status,
+        "api_status": "ONLINE",
+        "uploads_size_bytes": uploads_size
+    }
 
 # =====================================================
 # IMAGE ANALYSIS

@@ -46,7 +46,17 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                 {isAdminPage ? (
                     /* --- ADMİN PANEL MENÜSÜ --- */
                     <>
-                        <p className="sidebar-label">{t.admin_management || "YÖNETİM"}</p>
+                        <p 
+                            className="sidebar-label" 
+                            style={{ 
+                                cursor: 'pointer', 
+                                color: activeTab === 'dashboard' ? '#f87171' : 'var(--text-muted)',
+                                transition: 'color 0.3s'
+                            }}
+                            onClick={() => handleMenuClick('dashboard')}
+                        >
+                            {t.admin_management || "YÖNETİM"}
+                        </p>
                         <div className={`menu-item ${activeTab === 'users' ? 'active' : ''}`}
                             style={{ color: activeTab === 'users' ? '#f87171' : 'white', borderColor: activeTab === 'users' ? '#f87171' : 'transparent' }}
                             onClick={() => handleMenuClick('users')}>
@@ -60,8 +70,16 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                         <div className="menu-item" onClick={() => handleMenuClick('dashboard_return')}>🔙 {t.admin_return || "Dashboard'a Dön"}</div>
 
                         <p className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</p>
-                        <div className="menu-item">⚙️ {t.settings || "Sistem Ayarları"}</div>
-                        <div className="menu-item">📊 {t.admin_status || "Sunucu Durumu"}</div>
+                        <div className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
+                            style={{ color: activeTab === 'settings' ? '#f87171' : 'white', borderColor: activeTab === 'settings' ? '#f87171' : 'transparent' }}
+                            onClick={() => handleMenuClick('settings')}>
+                            ⚙️ {t.settings || "Sistem Ayarları"}
+                        </div>
+                        <div className={`menu-item ${activeTab === 'status' ? 'active' : ''}`}
+                            style={{ color: activeTab === 'status' ? '#f87171' : 'white', borderColor: activeTab === 'status' ? '#f87171' : 'transparent' }}
+                            onClick={() => handleMenuClick('status')}>
+                            📊 {t.admin_status || "Sunucu Durumu"}
+                        </div>
                     </>
                 ) : (
                     /* --- STANDART DASHBOARD MENÜSÜ --- */
@@ -69,6 +87,7 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                         <div className="sidebar-label">{t.main_menu || "ANA MENÜ"}</div>
                         <div className={`menu-item ${activeTab === 'analiz' ? 'active' : ''}`} onClick={() => handleMenuClick('analiz')}>🔍 {t.analysis || "Analiz"}</div>
                         <div className={`menu-item ${activeTab === 'gecmis' ? 'active' : ''}`} onClick={() => handleMenuClick('gecmis')}>📊 {t.history || "Geçmiş"}</div>
+                        <div className={`menu-item ${activeTab === 'favoriler' ? 'active' : ''}`} onClick={() => handleMenuClick('favoriler')}>💖 {t.favorites || "Favoriler"}</div>
                         <div className={`menu-item ${activeTab === 'cop' ? 'active' : ''}`} onClick={() => handleMenuClick('cop')}>🗑️ {t.trash || "Son Silinenler"}</div>
 
                         <div className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</div>
@@ -79,10 +98,12 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                     </>
                 )}
 
-                {/* Ortak Hakkında Butonu */}
-                <div className={`menu-item ${activeTab === 'about' ? 'active' : ''}`} onClick={() => handleMenuClick('about')}>
-                    ℹ️ {t.about || "Hakkında"}
-                </div>
+                {/* Ortak Hakkında Butonu - Admin Panelinde Gizle */}
+                {!isAdminPage && (
+                    <div className={`menu-item ${activeTab === 'about' ? 'active' : ''}`} onClick={() => handleMenuClick('about')}>
+                        ℹ️ {t.about || "Hakkında"}
+                    </div>
+                )}
             </div>
         </div>
     );

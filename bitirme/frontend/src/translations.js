@@ -29,6 +29,7 @@ export const translations = {
         media: "Medya",
         analysis_title: "Analizi",
         history: "Geçmiş",
+        favorites: "Favoriler",
         trash: "Son Silinenler",
         system: "SİSTEM",
         settings: "Ayarlar",
@@ -97,7 +98,10 @@ export const translations = {
         perm_delete_user: "Kalıcı Olarak Sil",
         auth_change: "Yetki Değişikliği",
         make_admin_confirm: "isimli kullanıcıyı yönetici yapmak istediğinize emin misiniz?",
+        demote_admin: "Yetkiyi Kaldır",
+        demote_confirm: "isimli kullanıcının yöneticilik yetkisini geri almak istediğinize emin misiniz?",
         delete_user_confirm: "isimli kullanıcıyı ve tüm analizlerini sistemden kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!",
+        add_user: "Yeni Kullanıcı Oluştur",
 
         // Messages
         auth_error: "E-posta veya şifre hatalı",
@@ -106,6 +110,7 @@ export const translations = {
         success_pass: "Şifreniz başarıyla güncellendi.",
         trash_empty: "Çöp kutusu boş.",
         history_empty: "Henüz analiz geçmişiniz bulunmuyor.",
+        favorites_empty: "Henüz favori analiziniz bulunmuyor.",
         confirm_delete: "Bu analizi çöp kutusuna taşımak istediğinize emin misiniz?",
         confirm_perm_delete: "Kalıcı olarak silmek istediğinize emin misiniz?",
         confirm_restore: "Bu analizi geri yüklemek istediğinize emin misiniz?",
@@ -125,7 +130,33 @@ export const translations = {
         session_desc: "Uzun süredir işlem yapmadığınız için güvenliğiniz amacıyla oturumunuz kapatılıyor ve giriş sayfasına yönlendiriliyorsunuz.",
         weak: "Zayıf",
         medium: "Orta",
-        strong: "Güçlü"
+        strong: "Güçlü",
+        // About Page
+        about_title: "Proje",
+        about_subtitle: "Hakkında",
+        about_desc: "DeepGuard'ın arkasındaki vizyon ve teknoloji.",
+        vision_title: "Vizyonumuz",
+        vision_text: "DeepGuard, dijital çağın en büyük tehditlerinden biri olan deepfake teknolojisine karşı geliştirilmiş gelişmiş bir savunma kalkanıdır. Misyonumuz, bilginin doğruluğunu korumak ve dijital medyanın manipüle edilmesini önlemek amacıyla, herkesin erişebileceği, hızlı ve güvenilir bir analiz platformu sunmaktır.",
+        tech_title: "Teknik Altyapı",
+        how_it_works: "Nasıl Çalışır?",
+        dev_team: "Geliştirici Ekip",
+        disclaimer_title: "Sorumluluk Reddi",
+        disclaimer_text: "DeepGuard tarafından sunulan analiz sonuçları yapay zeka modellerine dayanmaktadır ve hata payı içerebilir. Bu sonuçlar kesin kanıt olarak değil, bir gösterge olarak değerlendirilmelidir. Platform, yapılan analizlerin doğurabileceği sonuçlardan sorumlu tutulamaz.",
+        
+        // Tech Stack
+        tech_fastapi: "Yüksek performanslı Python backend framework'ü.",
+        tech_react: "Modern ve hızlı kullanıcı arayüzü kütüphanesi.",
+        tech_mtcnn: "Gelişmiş yüz tespiti ve hizalama kütüphanesi.",
+        tech_tf: "Deepfake tespiti için kullanılan derin öğrenme modeli.",
+        tech_pg: "Güvenli ve ölçeklenebilir ilişkisel veritabanı.",
+
+        // Steps
+        step1_title: "Medya Yükleme",
+        step1_desc: "Analiz etmek istediğiniz fotoğraf veya videoyu sisteme güvenli bir şekilde yüklersiniz.",
+        step2_title: "Yapay Zeka Analizi",
+        step2_desc: "MTCNN ile yüzler tespit edilir ve TensorFlow tabanlı modelimiz tarafından analiz edilir.",
+        step3_title: "Sonuç ve Raporlama",
+        step3_desc: "Sistem, medyanın gerçek mi yoksa sahte mi olduğunu belirleyip detaylı bir rapor sunar."
     },
     en: {
         // Auth & Common
@@ -156,6 +187,7 @@ export const translations = {
         media: "Media",
         analysis_title: "Analysis",
         history: "History",
+        favorites: "Favorites",
         trash: "Trash",
         system: "SYSTEM",
         settings: "Settings",
@@ -224,7 +256,10 @@ export const translations = {
         perm_delete_user: "Permanently Delete",
         auth_change: "Authorization Change",
         make_admin_confirm: "Are you sure you want to make this user an admin?",
+        demote_admin: "Demote Admin",
+        demote_confirm: "Are you sure you want to demote this user and revoke their admin privileges?",
         delete_user_confirm: "Are you sure you want to permanently delete this user and all their analyses? This action cannot be undone!",
+        add_user: "Create New User",
 
         // Messages
         auth_error: "Invalid email or password",
@@ -233,6 +268,7 @@ export const translations = {
         success_pass: "Password updated successfully.",
         trash_empty: "Trash is empty.",
         history_empty: "No analysis history found.",
+        favorites_empty: "No favorite analyses found.",
         confirm_delete: "Move this analysis to trash?",
         confirm_perm_delete: "Permanently delete this analysis?",
         confirm_restore: "Are you sure you want to restore this analysis?",
@@ -252,6 +288,32 @@ export const translations = {
         session_desc: "Due to long inactivity, for your security your session is being closed and you are being redirected to the login page.",
         weak: "Weak",
         medium: "Medium",
-        strong: "Strong"
+        strong: "Strong",
+        // About Page
+        about_title: "Project",
+        about_subtitle: "About",
+        about_desc: "The vision and technology behind DeepGuard.",
+        vision_title: "Our Vision",
+        vision_text: "DeepGuard is an advanced defense shield developed against deepfake technology, one of the greatest threats of the digital age. Our mission is to provide a fast and reliable analysis platform accessible to everyone in order to protect the accuracy of information and prevent the manipulation of digital media.",
+        tech_title: "Technical Infrastructure",
+        how_it_works: "How it Works?",
+        dev_team: "Development Team",
+        disclaimer_title: "Disclaimer",
+        disclaimer_text: "The analysis results provided by DeepGuard are based on AI models and may contain margins of error. These results should be considered an indicator, not definitive proof. The platform cannot be held liable for the consequences of the analyses performed.",
+
+        // Tech Stack
+        tech_fastapi: "High-performance Python backend framework.",
+        tech_react: "Modern and fast user interface library.",
+        tech_mtcnn: "Advanced face detection and alignment library.",
+        tech_tf: "Deep learning model used for deepfake detection.",
+        tech_pg: "Secure and scalable relational database.",
+
+        // Steps
+        step1_title: "Media Upload",
+        step1_desc: "Securely upload the photo or video you want to analyze to the system.",
+        step2_title: "AI Analysis",
+        step2_desc: "Faces are detected with MTCNN and analyzed by our TensorFlow-based model.",
+        step3_title: "Result and Reporting",
+        step3_desc: "The system determines whether the media is real or fake and provides a detailed report."
     }
 };

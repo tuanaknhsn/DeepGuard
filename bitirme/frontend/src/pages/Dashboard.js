@@ -11,6 +11,7 @@ import "../App.css";
 function Dashboard() {
   const navigate = useNavigate();
   const [history, setHistory] = useState([]);
+  const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("analiz");
   const [analysisResult, setAnalysisResult] = useState(null);
@@ -60,12 +61,22 @@ function Dashboard() {
   const fetchDeletedHistory = useCallback(async () => {
     const token = localStorage.getItem("token");
     try {
-      const res = await axios.get(`http://localhost:8000/analysis/recently-deleted?days=${trashDays}`, {
+      const res = await axios.get(`http://localhost:8000/analysis/trash?days=${trashDays}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDeletedHistory(res.data);
     } catch (err) { console.error(err); }
   }, [trashDays]);
+
+  const fetchFavorites = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.get("http://localhost:8000/analysis/favorites", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setFavorites(res.data);
+    } catch (err) { console.error(err); }
+  }, []);
 
   const location = useLocation();
   useEffect(() => {
@@ -134,6 +145,7 @@ function Dashboard() {
 
     if (passwords.new !== passwords.confirm) {
       showNotification(t.pass_mismatch, "error");
+      setPasswords(prev => ({ ...prev, new: "", confirm: "" }));
       return;
     }
 
@@ -170,8 +182,10 @@ function Dashboard() {
       fetchDeletedHistory();
     } else if (activeTab === 'gecmis' || activeTab === 'analiz') {
       fetchHistory();
+    } else if (activeTab === 'favoriler') {
+      fetchFavorites();
     }
-  }, [activeTab, fetchDeletedHistory, fetchHistory]);
+  }, [activeTab, fetchDeletedHistory, fetchHistory, fetchFavorites]);
 
   const handleAutoLogout = useCallback(() => {
     setIsTimingOut(true);
@@ -209,6 +223,39 @@ function Dashboard() {
       window.removeEventListener("click", resetTimer);
     };
   }, [handleAutoLogout, isTimingOut]);
+
+  const handleToggleFavorite = async (id) => {
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/analysis/favorite/${id}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      setHistory(prev => prev.map(item => item.id === id ? { ...item, is_favorite: res.data.is_favorite } : item));
+      setFavorites(prev => {
+        if (res.data.is_favorite) {
+          // Eğer zaten listede yoksa ekle (opsiyonel, fetchHistory her durumda yapabilir)
+          return prev; 
+        } else {
+          return prev.filter(item => item.id !== id);
+        }
+      });
+      if (activeTab === 'favoriler' && !res.data.is_favorite) {
+        fetchFavorites(); // Listeyi temizle
+      }
+
+      if (analysisResult && analysisResult.id === id) {
+        setAnalysisResult(prev => ({ ...prev, is_favorite: res.data.is_favorite }));
+      }
+      
+      const msg = res.data.is_favorite 
+        ? (lang === 'tr' ? "Favorilere eklendi ❤️" : "Added to favorites ❤️") 
+        : (lang === 'tr' ? "Favorilerden çıkarıldı" : "Removed from favorites");
+      showNotification(msg, "success");
+    } catch (err) {
+      showNotification(t.server_error, "error");
+    }
+  };
 
   const handleDelete = async (id, isCurrentResult = false) => {
     if (!id) {
@@ -314,7 +361,7 @@ function Dashboard() {
     if (!data) return;
     const doc = new jsPDF();
 
-    // --- 1. TÜRKÇE FONTU TÜM PDF İÇİN AKTİF ET ---
+    // --- 1. TÜRKÇE FONTU VE AYARLAR ---
     doc.addFileToVFS("Roboto-Regular.ttf", robotoBase64);
     doc.addFont("Roboto-Regular.ttf", "Roboto", "normal");
     doc.setFont("Roboto");
@@ -323,63 +370,92 @@ function Dashboard() {
     const prediction = data.result || data.prediction;
     const rawScore = data.confidence_score !== undefined ? data.confidence_score : data.average_score;
     const scoreText = isNaN(rawScore) ? "0.00" : (rawScore * 100).toFixed(2);
+    const fakeScoreText = (100 - parseFloat(scoreText)).toFixed(2);
     const rawPath = data.file_path || "";
     const fileName = rawPath.split(/[\\/]/).pop() || "Analiz_Edilen_Dosya";
 
-    // --- ARKA PLAN VE ÇERÇEVE ---
-    doc.setDrawColor(99, 102, 241);
-    doc.setLineWidth(0.5);
-    doc.line(10, 10, 200, 10); // Üst çizgi
-    doc.line(10, 287, 200, 287); // Alt çizgi
+    // --- 2. KOYU ARKA PLAN (#0f172a) ---
+    doc.setFillColor(15, 23, 42); // #0f172a
+    doc.rect(0, 0, 210, 297, 'F');
 
-    // --- HEADER ---
-    doc.setFontSize(24);
-    doc.setTextColor(99, 102, 241);
+    // --- 3. HEADER ---
+    doc.setFontSize(28);
+    doc.setTextColor(255, 255, 255);
     doc.text("DEEPGUARD", 14, 25);
     
     doc.setFontSize(10);
-    doc.setTextColor(100);
+    doc.setTextColor(203, 213, 225); // #cbd5e1
     doc.text(lang === 'tr' ? "YAPAY ZEKA MEDYA ANALİZ SERTİFİKASI" : "AI MEDIA ANALYSIS CERTIFICATE", 14, 32);
     
     doc.setFontSize(9);
+    doc.setTextColor(148, 163, 184); // #94a3b8
     doc.text(`${lang === 'tr' ? 'Rapor No' : 'Report No'}: DG-${Math.floor(100000 + Math.random() * 900000)}`, 150, 25);
     doc.text(`${lang === 'tr' ? 'Tarih' : 'Date'}: ${date}`, 150, 30);
 
-    doc.setDrawColor(220);
+    doc.setDrawColor(51, 65, 85); // #334155
     doc.line(14, 38, 196, 38);
 
-    // --- ANALİZ SONUÇ PANELİ (BÜYÜK KUTU) ---
+    // --- 4. SONUÇ KARTI ---
     const isReal = prediction === 'REAL';
     const isSuspicious = prediction === 'SUSPICIOUS';
-    
-    let resultColor = [248, 113, 113]; // Varsayılan Kırmızı (FAKE)
+    let resultColor = [239, 68, 68]; // Kırmızı (FAKE)
     let resultText = t.fake;
 
     if (isReal) {
-      resultColor = [74, 222, 128]; // Yeşil
+      resultColor = [34, 197, 94]; // Yeşil
       resultText = t.real;
     } else if (isSuspicious) {
-      resultColor = [245, 158, 11]; // Turuncu/Amber
+      resultColor = [245, 158, 11]; // Turuncu
       resultText = t.suspicious;
     }
     
-    doc.setFillColor(resultColor[0], resultColor[1], resultColor[2]);
-    doc.roundedRect(14, 45, 182, 35, 3, 3, 'F');
+    // Kutu Arka Planı (Koyu Gri)
+    doc.setFillColor(30, 41, 59); // #1e293b
+    doc.roundedRect(14, 45, 182, 30, 3, 3, 'F');
     
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
-    doc.text(lang === 'tr' ? "ANALİZ SONUCU" : "ANALYSIS RESULT", 105, 55, { align: "center" });
-    
-    doc.setFontSize(28);
-    doc.text(resultText, 105, 70, { align: "center" });
-    
     doc.setFontSize(10);
-    doc.text(`${lang === 'tr' ? 'Güven Oranı' : 'Confidence'}: %${scoreText}`, 105, 76, { align: "center" });
+    doc.text(lang === 'tr' ? "ANALİZ TESPİTİ" : "DETECTION RESULT", 25, 55);
+    
+    doc.setFontSize(22);
+    doc.setTextColor(resultColor[0], resultColor[1], resultColor[2]);
+    doc.text(resultText.toUpperCase(), 25, 67);
 
-    // --- DETAY TABLOSU ---
+    // --- 5. İKİLİ GÜVEN BARI (Real vs Deepfake) ---
+    const barWidth = 140;
+    const barHeight = 6;
+    const barX = 40;
+    
+    // Gerçek Barı
+    doc.setFontSize(8);
+    doc.setTextColor(255, 255, 255);
+    doc.text(lang === 'tr' ? "Gerçek" : "Real", 14, 84);
+    doc.setFillColor(51, 65, 85); // Boş bar
+    doc.roundedRect(barX, 80, barWidth, barHeight, 3, 3, 'F');
+    doc.setFillColor(34, 197, 94); // Yeşil doluluk
+    doc.roundedRect(barX, 80, barWidth * (parseFloat(scoreText)/100), barHeight, 3, 3, 'F');
+    doc.text(`%${scoreText}`, 185, 84);
+
+    // Deepfake Barı
+    doc.setTextColor(255, 255, 255);
+    doc.text("Deepfake", 14, 94);
+    doc.setFillColor(51, 65, 85); // Boş bar
+    doc.roundedRect(barX, 90, barWidth, barHeight, 3, 3, 'F');
+    doc.setFillColor(239, 68, 68); // Kırmızı doluluk
+    doc.roundedRect(barX, 90, barWidth * (parseFloat(fakeScoreText)/100), barHeight, 3, 3, 'F');
+    doc.text(`%${fakeScoreText}`, 185, 94);
+
+    // --- 6. PARAMETRE TABLOSU (Dark Theme) ---
     autoTable(doc, {
-      startY: 90,
-      styles: { font: "Roboto", fontSize: 10, cellPadding: 5 },
+      startY: 105,
+      styles: { 
+        font: "courier", 
+        fontSize: 9, 
+        cellPadding: 4, 
+        textColor: [255, 255, 255], 
+        fillColor: [15, 23, 42],
+        lineWidth: 0
+      },
       head: [[lang === 'tr' ? 'PARAMETRE' : 'PARAMETER', lang === 'tr' ? 'DEĞER' : 'VALUE']],
       body: [
         [lang === 'tr' ? 'Analizi Gerçekleştiren' : 'Verified By', userName],
@@ -390,45 +466,45 @@ function Dashboard() {
         [lang === 'tr' ? 'Güvenlik Katmanı' : 'Security Layer', 'JWT (HS256) + Bcrypt Hashing'],
       ],
       theme: 'striped',
-      headStyles: { fillColor: [31, 41, 55], textColor: [255, 255, 255], fontStyle: 'normal' },
-      columnStyles: { 0: { cellWidth: 60 } }
+      headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [21, 29, 41] },
+      columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' } }
     });
 
-    // --- SORUMLULUK REDDİ ---
-    const finalY = doc.lastAutoTable.finalY || 160;
-    doc.setDrawColor(240);
-    doc.line(14, finalY + 10, 196, finalY + 10);
-
+    // --- 7. SORUMLULUK REDDİ (Kırmızı) ---
+    const finalY = doc.lastAutoTable.finalY || 180;
     doc.setFontSize(9);
     doc.setTextColor(239, 68, 68);
-    doc.text(lang === 'tr' ? "Yasal Bilgilendirme ve Sorumluluk Reddi" : "Legal Notice and Disclaimer", 14, finalY + 20);
+    doc.text(lang === 'tr' ? "Yasal Bilgilendirme ve Sorumluluk Reddi" : "Legal Notice and Disclaimer", 14, finalY + 15);
     
     doc.setFontSize(8);
-    doc.setTextColor(120);
+    doc.setTextColor(148, 163, 184);
     const disclaimerText = lang === 'tr' 
       ? "Bu belge yapay zeka tarafından oluşturulmuştur. Analiz sonuçları olasılıksal verilere dayanmaktadır ve mutlak kesinlik taşımaz. DeepGuard, bu raporun kullanımından doğabilecek hukuki süreçlerden sorumlu tutulamaz."
       : "This document is AI-generated. Analysis results are based on probabilistic data and do not imply absolute certainty. DeepGuard cannot be held liable for legal processes arising from the use of this report.";
     
     const splitDisclaimer = doc.splitTextToSize(disclaimerText, 180);
-    doc.text(splitDisclaimer, 14, finalY + 26);
+    doc.text(splitDisclaimer, 14, finalY + 22);
 
-    // --- DİJİTAL ONAY MÜHRÜ ---
+    // --- 8. DİJİTAL ONAY MÜHRÜ (Blue Stamp) ---
     doc.setDrawColor(99, 102, 241);
     doc.setLineWidth(1);
-    doc.rect(150, finalY + 45, 45, 20);
+    doc.roundedRect(150, finalY + 40, 45, 22, 2, 2, 'S');
     doc.setFontSize(7);
     doc.setTextColor(99, 102, 241);
-    doc.text("DEEPGUARD AI", 172.5, finalY + 52, { align: "center" });
-    doc.text("VERIFIED", 172.5, finalY + 58, { align: "center" });
-    doc.text(new Date().toLocaleDateString('tr-TR'), 172.5, finalY + 62, { align: "center" });
-
-    // --- FOOTER ---
+    doc.text("DEEPGUARD AI", 172.5, finalY + 48, { align: "center" });
+    doc.setFontSize(8);
+    doc.text("VERIFIED", 172.5, finalY + 54, { align: "center" });
     doc.setFontSize(7);
-    doc.setTextColor(180);
+    doc.text(new Date().toLocaleDateString('tr-TR'), 172.5, finalY + 58, { align: "center" });
+
+    // --- 9. FOOTER ---
+    doc.setFontSize(7);
+    doc.setTextColor(71, 85, 105);
     const footerMsg = lang === 'tr' 
       ? "Bu belge DeepGuard AI tarafından üretilmiştir. Güvenli dijital gelecek için."
       : "This document was produced by DeepGuard AI. For a secure digital future.";
-    doc.text(footerMsg, 14, 280);
+    doc.text(footerMsg, 14, 285);
 
     const blobUrl = doc.output("bloburl");
     const reportName = lang === 'tr' ? 'Rapor' : 'Report';
@@ -650,7 +726,7 @@ function Dashboard() {
             <p style={{ color: 'var(--text-muted)', marginTop: '5px' }}>{t.welcome}, {userName} 👋</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <span style={{ color: '#4ade80', fontSize: '0.8rem' }}>● API {t.api_online}</span>
+            <span style={{ color: '#4ade80', fontSize: '0.8rem' }}>● {t.api_online}</span>
             <button className="auth-tab" style={{ padding: '5px 15px', border: '1px solid #2d3748' }} onClick={() => { localStorage.clear(); navigate("/") }}>{t.logout}</button>
           </div>
         </header>
@@ -801,8 +877,8 @@ function Dashboard() {
                       <p style={{ margin: '5px 0 0 0', fontSize: '0.8rem', color: '#ef4444', fontWeight: 'bold' }}>⏳ {remaining} {lang === 'tr' ? 'gün sonra silinecek' : 'days until deletion'}</p>
                     </div>
                     <div style={{ display: 'flex', gap: '10px' }}>
-                      <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#4f46e5' }} onClick={() => openMedia(item)}>{lang === 'tr' ? 'İncele' : 'Review'}</button>
-                      <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#374151' }} onClick={() => handleRestore(item.id)}>{lang === 'tr' ? 'Geri Yükle' : 'Restore'}</button>
+                      <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#374151' }} onClick={() => openMedia(item)}>{lang === 'tr' ? 'İncele' : 'Review'}</button>
+                      <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#6366f1' }} onClick={() => handleRestore(item.id)}>{lang === 'tr' ? 'Geri Yükle' : 'Restore'}</button>
                       <button className="primary-btn" style={{ width: 'auto', padding: '8px 15px', background: '#b91c1c' }} onClick={() => handlePermanentDelete(item.id)}>{lang === 'tr' ? 'Kalıcı Sil' : 'Permanent Delete'}</button>
                     </div>
                   </div>
@@ -827,7 +903,14 @@ function Dashboard() {
                 </div>
               ) : analysisResult ? (
                 <div className="stat-card" style={{ position: 'relative', padding: '40px', animation: 'fadeIn 0.5s ease' }}>
-                  <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px' }}>
+                  <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    <button 
+                      onClick={() => handleToggleFavorite(analysisResult.id)} 
+                      className={`favorite-btn ${analysisResult.is_favorite ? 'active' : 'inactive'}`}
+                      title={analysisResult.is_favorite ? "Favorilerden Çıkar" : "Favorilere Ekle"}
+                    >
+                      {analysisResult.is_favorite ? '❤️' : '♡'}
+                    </button>
                     <button onClick={() => handleReportPreview(analysisResult)} className="report-btn">📊 {t.report_preview}</button>
                     <button onClick={() => handleDelete(analysisResult.id, true)} style={{ background: '#b91c1c', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>🗑️ {t.delete}</button>
                     <button onClick={() => setAnalysisResult(null)} className="close-btn">✕ {t.close}</button>
@@ -852,6 +935,48 @@ function Dashboard() {
               )}
             </div>
           </>
+        ) : activeTab === 'favoriler' ? (
+          <div className="history-container">
+            <h2 style={{ color: 'var(--text-main)', marginBottom: '30px' }}>💖 {t.favorites}</h2>
+            {favorites.length === 0 ? (
+              <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>
+                <p style={{ color: 'var(--text-muted)' }}>{t.favorites_empty}</p>
+              </div>
+            ) : (
+              favorites.map((item) => (
+                <div key={item.id} className="stat-card history-item" style={{ marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'default' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flex: 1 }}>
+                    <button 
+                      onClick={() => handleToggleFavorite(item.id)} 
+                      className={`favorite-btn ${item.is_favorite ? 'active' : 'inactive'}`}
+                      style={{ fontSize: '1.2rem', padding: '0', border: 'none' }}
+                    >
+                      {item.is_favorite ? '❤️' : '♡'}
+                    </button>
+                    <div>
+                      <h4 style={{ margin: '0 0 5px 0' }}>🎬 {item.file_path.split(/[\\/]/).pop()}</h4>
+                      <p style={{ margin: 0, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{new Date(item.created_at).toLocaleString('tr-TR')}</p>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ 
+                      color: item.result === 'REAL' ? '#4ade80' : item.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171', 
+                      fontWeight: 'bold', 
+                      background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : item.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)', 
+                      padding: '4px 10px', 
+                      borderRadius: '100px', 
+                      fontSize: '0.8rem' 
+                    }}>
+                      %{(item.confidence_score * 100).toFixed(1)} {item.result === 'REAL' ? t.real : item.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
+                    </span>
+                    <button className="primary-btn" style={{ width: 'auto', padding: '5px 12px', fontSize: '0.7rem', background: '#374151' }} onClick={() => handleReportPreview(item)}>📄 {lang === 'tr' ? 'Rapor' : 'Report'}</button>
+                    <button className="primary-btn" style={{ width: 'auto', padding: '5px 12px', fontSize: '0.7rem' }} onClick={() => openMedia(item)}>{lang === 'tr' ? 'İncele' : 'Review'}</button>
+                    <button className="primary-btn" style={{ width: 'auto', padding: '5px 12px', fontSize: '0.7rem', background: '#b91c1c' }} onClick={() => handleDelete(item.id)}>🗑️ {t.delete}</button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         ) : (
           <div className="history-container">
             {history.length === 0 ? (
@@ -859,9 +984,18 @@ function Dashboard() {
             ) : (
               history.map((item) => (
                 <div key={item.id} className="stat-card history-item" style={{ marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'default' }}>
-                  <div style={{ flex: 1 }}>
-                    <h4 style={{ margin: '0 0 5px 0' }}>🎬 {item.file_path.split(/[\\/]/).pop()}</h4>
-                    <p style={{ margin: 0, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{new Date(item.created_at).toLocaleString('tr-TR')}</p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flex: 1 }}>
+                    <button 
+                      onClick={() => handleToggleFavorite(item.id)} 
+                      className={`favorite-btn ${item.is_favorite ? 'active' : 'inactive'}`}
+                      style={{ fontSize: '1.2rem', padding: '0', border: 'none' }}
+                    >
+                      {item.is_favorite ? '❤️' : '♡'}
+                    </button>
+                    <div>
+                      <h4 style={{ margin: '0 0 5px 0' }}>🎬 {item.file_path.split(/[\\/]/).pop()}</h4>
+                      <p style={{ margin: 0, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{new Date(item.created_at).toLocaleString('tr-TR')}</p>
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{ 
@@ -886,17 +1020,77 @@ function Dashboard() {
       </div>
 
       {selectedMedia && (
-        <div className="modal-overlay" onClick={() => setSelectedMedia(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <button className="close-modal" onClick={() => setSelectedMedia(null)}>Kapat ✕</button>
-            <div style={{ marginBottom: '10px', width: '100%', textAlign: 'left' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 'bold' }}>Dosya: {selectedMedia.title}</span>
+        <div className="modal-overlay" style={{
+          zIndex: 50000,
+          background: 'rgba(0, 0, 0, 0.6)',
+          backdropFilter: 'blur(5px)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }} onClick={() => setSelectedMedia(null)}>
+          <div style={{
+            width: '50vw',
+            height: '70vh',
+            background: 'rgba(21, 21, 33, 0.98)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.9)',
+            borderRadius: '15px',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            animation: 'modalFadeIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+          }} onClick={(e) => e.stopPropagation()}>
+            
+            {/* Modal Header */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '15px 25px',
+              background: 'rgba(255, 255, 255, 0.03)',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.05)'
+            }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '700', letterSpacing: '0.5px' }}>
+                📁 {selectedMedia.title}
+              </span>
+              <button 
+                onClick={() => setSelectedMedia(null)}
+                style={{
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.2)',
+                  color: '#f87171',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 'bold',
+                  transition: '0.2s'
+                }}
+                onMouseOver={(e) => { e.target.style.background = '#ef4444'; e.target.style.color = 'white'; }}
+                onMouseOut={(e) => { e.target.style.background = 'rgba(239, 68, 68, 0.1)'; e.target.style.color = '#f87171'; }}
+              >
+                ✕
+              </button>
             </div>
-            <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
+
+            {/* Modal Body / Media Content */}
+            <div style={{ 
+              flex: 1, 
+              display: 'flex', 
+              justifyContent: 'center', 
+              alignItems: 'center', 
+              background: '#000',
+              overflow: 'hidden'
+            }}>
               {selectedMedia.type === 'video' ? (
-                <video controls autoPlay style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: '8px' }}><source src={selectedMedia.url} /></video>
+                <video controls autoPlay style={{ width: '100%', height: '100%', objectFit: 'contain' }}>
+                  <source src={selectedMedia.url} />
+                </video>
               ) : (
-                <img src={selectedMedia.url} alt="Önizleme" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', borderRadius: '8px' }} />
+                <img src={selectedMedia.url} alt="Önizleme" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
               )}
             </div>
           </div>

@@ -91,7 +91,36 @@ function Signup() {
       const data = await res.json();
 
       if (res.ok) {
-        navigate("/");
+        // Eğer bir yönetici zaten giriş yapmışsa ve kullanıcı ekliyorsa yönlendirme yapma
+        const loggedInRole = localStorage.getItem("userRole");
+        
+        if (loggedInRole === "admin") {
+          setErrorMessage(lang === 'tr' ? "Kullanıcı başarıyla oluşturuldu!" : "User created successfully!");
+          // Formu temizle
+          setFirstName("");
+          setLastName("");
+          setEmail("");
+          setPassword("");
+          setConfirmPassword("");
+          return;
+        }
+
+        // OTOMATİK GİRİŞ MANTIĞI (Yeni Kayıt)
+        localStorage.setItem("token", data.access_token);
+        localStorage.setItem("userName", data.full_name);
+        localStorage.setItem("email", data.email);
+        localStorage.setItem("userRole", data.role);
+
+        // Kullanıcıya bilgi ver ve yönlendir
+        setErrorMessage(lang === 'tr' ? "Kayıt başarılı! Yönlendiriliyorsunuz..." : "Signup successful! Redirecting...");
+        
+        setTimeout(() => {
+          if (data.role === 'admin') {
+            navigate("/admin-panel");
+          } else {
+            navigate("/dashboard");
+          }
+        }, 1500);
       } else {
         // Backend'den gelen e-posta kayıtlı hatasını yakalıyoruz
         const collisionMsgs = [

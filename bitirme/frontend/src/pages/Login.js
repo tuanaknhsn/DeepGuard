@@ -35,7 +35,12 @@ function Login() {
         localStorage.setItem("userName", data.full_name);
         localStorage.setItem("email", data.email);
         localStorage.setItem("userRole", data.role);
-        navigate("/dashboard");
+        
+        if (data.role === "admin") {
+          navigate("/admin-panel");
+        } else {
+          navigate("/dashboard");
+        }
       } else {
         setInfoModal({
           visible: true,
@@ -81,17 +86,17 @@ function Login() {
               width: '60px',
               height: '60px',
               borderRadius: '20px',
-              background: 'rgba(239, 68, 68, 0.1)',
+              background: infoModal.type === 'success' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '2rem',
               marginBottom: '20px',
               margin: '0 auto 20px',
-              color: '#ef4444',
-              border: '1px solid rgba(239, 68, 68, 0.2)'
+              color: infoModal.type === 'success' ? '#22c55e' : '#ef4444',
+              border: `1px solid ${infoModal.type === 'success' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`
             }}>
-              ❌
+              {infoModal.type === 'success' ? '✅' : '❌'}
             </div>
             <h3 style={{ color: 'white', marginBottom: '10px', fontSize: '1.4rem' }}>{infoModal.title}</h3>
             <p style={{ color: 'var(--text-muted)', marginBottom: '30px', lineHeight: '1.5' }}>{infoModal.message}</p>
