@@ -1,9 +1,12 @@
-import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { translations } from "../translations";
 
 function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
     const navigate = useNavigate();
     const location = useLocation();
+    
+    // Dil değişkenini tanımla
+    const lang = localStorage.getItem('lang') || 'tr';
 
     // Şu an Admin Panel'de miyiz?
     const isAdminPage = location.pathname === "/admin-panel";
@@ -92,8 +95,8 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                         <div className="sidebar-label">{t.main_menu || "ANA MENÜ"}</div>
                         <div className={`menu-item ${activeTab === 'analiz' ? 'active' : ''}`} onClick={() => handleMenuClick('analiz')}>🔍 {t.analysis || "Analiz"}</div>
                         <div className={`menu-item ${activeTab === 'gecmis' ? 'active' : ''}`} onClick={() => handleMenuClick('gecmis')}>📊 {t.history || "Geçmiş"}</div>
-                        <div className={`menu-item ${activeTab === 'inbox' ? 'active' : ''}`} onClick={() => handleMenuClick('inbox')}>📩 {t.inbox || "Gelen Kutusu"}</div>
                         <div className={`menu-item ${activeTab === 'favoriler' ? 'active' : ''}`} onClick={() => handleMenuClick('favoriler')}>💖 {t.favorites || "Favoriler"}</div>
+                        <div className={`menu-item ${activeTab === 'inbox' ? 'active' : ''}`} onClick={() => handleMenuClick('inbox')}>📩 {t.inbox || "Mesajlar"}</div>
                         <div className={`menu-item ${activeTab === 'cop' ? 'active' : ''}`} onClick={() => handleMenuClick('cop')}>🗑️ {t.trash || "Son Silinenler"}</div>
 
                         <div className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</div>

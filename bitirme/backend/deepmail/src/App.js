@@ -13,6 +13,21 @@ function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // --- MESSAGING STATE ---
+  const [showComposeModal, setShowComposeModal] = useState(false);
+  const [usersList, setUsersList] = useState([]);
+  const [composeData, setComposeData] = useState({
+    receiver_email: '',
+    subject: '',
+    body: ''
+  });
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
+
+  const showToast = (message, type = 'success') => {
+    setToast({ visible: true, message, type });
+    setTimeout(() => setToast({ visible: false, message: '', type: 'success' }), 3000);
+  };
+
   // --- ÇIKIŞ FONKSİYONU ---
   const handleLogout = useCallback(() => {
     localStorage.removeItem('access_token');
@@ -38,6 +53,16 @@ function App() {
     }
   }, [handleLogout]);
 
+  // --- KULLANICI LİSTESİNİ ÇEKME ---
+  const fetchUsers = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API_BASE}/admin/users-list`);
+      setUsersList(response.data);
+    } catch (err) {
+      console.error("Kullanıcı listesi çekilemedi");
+    }
+  }, []);
+
   // --- GİRİŞ FONKSİYONU ---
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -53,10 +78,8 @@ function App() {
       setIsLoggedIn(true);
     } catch (err) {
       if (err.response) {
-        // Sunucu yanıt verdi (401, 404, 500 vb.)
         setError(err.response.data.detail || 'Giriş başarısız. Lütfen bilgilerinizi kontrol edin.');
       } else if (err.request) {
-        // İstek yapıldı ama yanıt gelmedi (Sunucu kapalı veya CORS)
         setError('Sunucuya bağlanılamadı. Lütfen API\'nin çalıştığından emin olun.');
       } else {
         setError('Bir hata oluştu: ' + err.message);
@@ -66,14 +89,37 @@ function App() {
     }
   };
 
+  // --- MESAJ GÖNDERME ---
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    
+    setLoading(true);
+    try {
+      await axios.post(`${API_BASE}/emails/send`, composeData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      showToast('Mesaj başarıyla gönderildi!');
+      setShowComposeModal(false);
+      setComposeData({ receiver_email: '', subject: '', body: '' });
+      fetchEmails(); // Listeyi yenile
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Mesaj gönderilemedi.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // --- REAL-TIME POLLING (10 Saniye) ---
   useEffect(() => {
     if (isLoggedIn) {
       fetchEmails();
+      fetchUsers();
       const interval = setInterval(fetchEmails, 10000);
       return () => clearInterval(interval);
     }
-  }, [isLoggedIn, fetchEmails]);
+  }, [isLoggedIn, fetchEmails, fetchUsers]);
 
   if (!isLoggedIn) {
     return (
@@ -85,27 +131,13 @@ function App() {
           <form onSubmit={handleLogin}>
             <div className="form-group">
               <label>E-POSTA</label>
-              <input 
-                type="email" 
-                value={email} 
-                onChange={(e) => setEmail(e.target.value)} 
-                placeholder="isminiz@deepguard.com"
-                required 
-              />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="isminiz@deepguard.com" required />
             </div>
             <div className="form-group">
               <label>ŞİFRE</label>
-              <input 
-                type="password" 
-                value={password} 
-                onChange={(e) => setPassword(e.target.value)} 
-                placeholder="••••••••"
-                required 
-              />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
             </div>
-            <button type="submit" className="login-btn" disabled={loading}>
-              {loading ? 'Giriş Yapılıyor...' : 'Sisteme Bağlan'}
-            </button>
+            <button type="submit" className="login-btn" disabled={loading}>{loading ? 'Giriş Yapılıyor...' : 'Sisteme Bağlan'}</button>
           </form>
         </div>
       </div>
@@ -114,6 +146,68 @@ function App() {
 
   return (
     <div className="inbox-layout">
+      {/* TOAST NOTIFICATION */}
+      {toast.visible && (
+        <div className={`toast ${toast.type}`}>
+          {toast.message}
+        </div>
+      )}
+
+      {/* COMPOSE MODAL */}
+      {showComposeModal && (
+        <div className="modal-overlay">
+          <div className="compose-modal">
+            <div className="modal-header">
+              <h3>Yeni Mesaj Oluştur</h3>
+              <button className="close-btn" onClick={() => setShowComposeModal(false)}>×</button>
+            </div>
+            <form onSubmit={handleSendMessage}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label>Alıcı</label>
+                  <select 
+                    value={composeData.receiver_email} 
+                    onChange={(e) => setComposeData({...composeData, receiver_email: e.target.value})}
+                    required
+                  >
+                    <option value="">Bir alıcı seçin...</option>
+                    {usersList.map(u => (
+                      <option key={u.email} value={u.email}>{u.full_name} ({u.email})</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="input-group">
+                  <label>Konu</label>
+                  <input 
+                    type="text" 
+                    value={composeData.subject} 
+                    onChange={(e) => setComposeData({...composeData, subject: e.target.value})}
+                    placeholder="Mesaj konusu"
+                    required 
+                  />
+                </div>
+                <div className="input-group">
+                  <label>Mesaj</label>
+                  <textarea 
+                    value={composeData.body} 
+                    onChange={(e) => setComposeData({...composeData, body: e.target.value})}
+                    placeholder="Mesajınızı buraya yazın..."
+                    rows="6"
+                    required
+                  ></textarea>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="cancel-btn" onClick={() => setShowComposeModal(false)}>İptal</button>
+                <button type="submit" className="send-btn" disabled={loading}>
+                  {loading ? 'Gönderiliyor...' : 'Gönder'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <nav className="top-nav">
         <div className="brand">🛡️ DEEPMAIL <span className="tag">Portal</span></div>
         <div className="user-info">
@@ -123,9 +217,11 @@ function App() {
       </nav>
 
       <div className="content-area">
-        {/* SOL: MAİL LİSTESİ */}
         <aside className="email-sidebar">
-          <div className="sidebar-header">Gelen Kutusu</div>
+          <div className="sidebar-header">
+            Gelen Kutusu
+            <button className="compose-btn" onClick={() => setShowComposeModal(true)}>+ Oluştur</button>
+          </div>
           {emails.length === 0 ? (
             <div className="no-mails">Mesaj bulunamadı.</div>
           ) : (
@@ -142,15 +238,12 @@ function App() {
           )}
         </aside>
 
-        {/* SAĞ: MAİL İÇERİĞİ */}
         <main className="email-viewer">
           {selectedEmail ? (
             <div className="viewer-content">
               <div className="viewer-header">
                 <h2>{selectedEmail.subject}</h2>
                 <div className="meta">
-                  <span>Kimden: system@deepguard.com</span>
-                  <br />
                   <span>Tarih: {new Date(selectedEmail.created_at).toLocaleString('tr-TR')}</span>
                 </div>
               </div>
