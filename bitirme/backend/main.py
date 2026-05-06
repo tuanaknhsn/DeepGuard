@@ -40,8 +40,12 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 # --------------------
 # CORS
 # --------------------
-origins = ["http://localhost:3000", "http://localhost:3001"] 
-
+origins = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001"
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,

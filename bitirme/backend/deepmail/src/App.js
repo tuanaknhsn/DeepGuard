@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import './App.css';
 
@@ -12,6 +12,31 @@ function App() {
   const [selectedEmail, setSelectedEmail] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // --- ÇIKIŞ FONKSİYONU ---
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('user_email');
+    setIsLoggedIn(false);
+    setEmails([]);
+    setSelectedEmail(null);
+  }, []);
+
+  // --- MAİLLERİ ÇEKME ---
+  const fetchEmails = useCallback(async () => {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    try {
+      const response = await axios.get(`${API_BASE}/emails`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setEmails(response.data);
+    } catch (err) {
+      if (err.response?.status === 401) {
+        handleLogout();
+      }
+    }
+  }, [handleLogout]);
 
   // --- GİRİŞ FONKSİYONU ---
   const handleLogin = async (e) => {
@@ -27,25 +52,17 @@ function App() {
       localStorage.setItem('user_email', response.data.email);
       setIsLoggedIn(true);
     } catch (err) {
-      setError('E-posta veya şifre hatalı!');
+      if (err.response) {
+        // Sunucu yanıt verdi (401, 404, 500 vb.)
+        setError(err.response.data.detail || 'Giriş başarısız. Lütfen bilgilerinizi kontrol edin.');
+      } else if (err.request) {
+        // İstek yapıldı ama yanıt gelmedi (Sunucu kapalı veya CORS)
+        setError('Sunucuya bağlanılamadı. Lütfen API\'nin çalıştığından emin olun.');
+      } else {
+        setError('Bir hata oluştu: ' + err.message);
+      }
     } finally {
       setLoading(false);
-    }
-  };
-
-  // --- MAİLLERİ ÇEKME ---
-  const fetchEmails = async () => {
-    const token = localStorage.getItem('access_token');
-    if (!token) return;
-    try {
-      const response = await axios.get(`${API_BASE}/emails`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setEmails(response.data);
-    } catch (err) {
-      if (err.response?.status === 401) {
-        handleLogout();
-      }
     }
   };
 
@@ -56,16 +73,7 @@ function App() {
       const interval = setInterval(fetchEmails, 10000);
       return () => clearInterval(interval);
     }
-  }, [isLoggedIn]);
-
-  // --- ÇIKIŞ FONKSİYONU ---
-  const handleLogout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('user_email');
-    setIsLoggedIn(false);
-    setEmails([]);
-    setSelectedEmail(null);
-  };
+  }, [isLoggedIn, fetchEmails]);
 
   if (!isLoggedIn) {
     return (

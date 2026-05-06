@@ -12,7 +12,7 @@ from models import User
 router = APIRouter()
 
 # --- NOT: Sistem UTF-8 desteklemektedir (Türkçe karakterler dahil: ğ, ü, ş, ı, ö, ç) ---
-pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
 
 SECRET_KEY = "supersecretkey" 
 ALGORITHM = "HS256"
