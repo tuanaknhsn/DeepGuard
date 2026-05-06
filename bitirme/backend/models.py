@@ -53,3 +53,14 @@ class DeepmailUser(Base):
     password_hash = Column(Text, nullable=False)
     role = Column(String(50), default="user")
     created_at = Column(TIMESTAMP, default=datetime.utcnow)
+
+class InternalMessage(Base):
+    __tablename__ = "internal_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    sender_id = Column(Integer, ForeignKey("users.id"))
+    receiver_email = Column(String(255), nullable=False)
+    subject = Column(String(255))
+    body = Column(Text)
+    is_read = Column(Boolean, default=False)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)

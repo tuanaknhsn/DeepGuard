@@ -27,6 +27,13 @@ function Dashboard() {
 
   const [deletedHistory, setDeletedHistory] = useState([]);
   const [isTimingOut, setIsTimingOut] = useState(false);
+  
+  // --- MESSAGING STATE ---
+  const [messages, setMessages] = useState([]);
+  const [usersList, setUsersList] = useState([]);
+  const [showComposeModal, setShowComposeModal] = useState(false);
+  const [composeData, setComposeData] = useState({ receiver_email: "", subject: "", body: "" });
+
   const [notification, setNotification] = useState({ message: "", type: "", visible: false });
   const [confirmModal, setConfirmModal] = useState({ 
     visible: false, 
@@ -75,6 +82,23 @@ function Dashboard() {
         headers: { Authorization: `Bearer ${token}` }
       });
       setFavorites(res.data);
+    } catch (err) { console.error(err); }
+  }, []);
+
+  const fetchMessages = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.get("http://localhost:8000/messages/inbox", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(res.data);
+    } catch (err) { console.error(err); }
+  }, []);
+
+  const fetchUsersForMsg = useCallback(async () => {
+    try {
+      const res = await axios.get("http://localhost:8000/users/list");
+      setUsersList(res.data);
     } catch (err) { console.error(err); }
   }, []);
 
@@ -184,8 +208,11 @@ function Dashboard() {
       fetchHistory();
     } else if (activeTab === 'favoriler') {
       fetchFavorites();
+    } else if (activeTab === 'inbox') {
+      fetchMessages();
+      fetchUsersForMsg();
     }
-  }, [activeTab, fetchDeletedHistory, fetchHistory, fetchFavorites]);
+  }, [activeTab, fetchDeletedHistory, fetchHistory, fetchFavorites, fetchMessages, fetchUsersForMsg]);
 
   const handleAutoLogout = useCallback(() => {
     setIsTimingOut(true);
@@ -536,6 +563,22 @@ function Dashboard() {
     } finally { setLoading(false); }
   };
 
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    const token = localStorage.getItem("token");
+    try {
+      await axios.post("http://localhost:8000/messages/send", composeData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      showNotification(lang === 'tr' ? "Mesaj başarıyla gönderildi!" : "Message sent successfully!", "success");
+      setShowComposeModal(false);
+      setComposeData({ receiver_email: "", subject: "", body: "" });
+      fetchMessages();
+    } catch (err) {
+      showNotification(err.response?.data?.detail || t.server_error, "error");
+    }
+  };
+
   const openMedia = (item) => {
     const baseUrl = "http://localhost:8000/";
     const normalizedPath = item.file_path.replace(/\\/g, '/');
@@ -715,6 +758,7 @@ function Dashboard() {
         setActiveTab={setActiveTab} 
         userRole={userRole} 
         t={t} 
+        lang={lang}
         fetchDeletedHistory={fetchDeletedHistory} 
         setAnalysisResult={setAnalysisResult} 
       />
@@ -981,14 +1025,69 @@ function Dashboard() {
           </div>
         ) : activeTab === 'inbox' ? (
           <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
-            <h2 style={{ color: 'var(--text-main)', marginBottom: '30px' }}>📩 {t.inbox}</h2>
-            <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
-              <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
-              <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Gelen kutunuz şu an boş.' : 'Your inbox is currently empty.'}</h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '10px' }}>
-                {lang === 'tr' ? 'Sistem bildirimleri ve mesajlar burada görünecektir.' : 'System notifications and messages will appear here.'}
-              </p>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
+              <h2 style={{ color: 'var(--text-main)', margin: 0 }}>📩 {lang === 'tr' ? 'Mesajlar' : 'Messages'}</h2>
+              <button 
+                className="primary-btn" 
+                style={{ 
+                  width: 'auto', 
+                  padding: '10px 20px', 
+                  background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                  boxShadow: '0 0 15px rgba(99, 102, 241, 0.4)',
+                  border: 'none',
+                  borderRadius: '12px'
+                }}
+                onClick={() => setShowComposeModal(true)}
+              >
+                + {lang === 'tr' ? 'Yeni Mesaj' : 'New Message'}
+              </button>
             </div>
+
+            {messages.length === 0 ? (
+              <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
+                <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
+                <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Gelen kutunuz şu an boş.' : 'Your inbox is currently empty.'}</h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '10px' }}>
+                  {lang === 'tr' ? 'Sistem bildirimleri ve mesajlar burada görünecektir.' : 'System notifications and messages will appear here.'}
+                </p>
+              </div>
+            ) : (
+              messages.map((msg) => (
+                <div key={msg.id} className="stat-card history-item" style={{ 
+                  marginBottom: '10px', 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  gap: '10px',
+                  borderLeft: msg.is_read ? 'none' : '4px solid #6366f1'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        {!msg.is_read && <div className="unread-dot" />}
+                        <h4 style={{ margin: 0, fontSize: '1.1rem' }}>{msg.subject}</h4>
+                      </div>
+                      <p style={{ margin: '5px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {new Date(msg.created_at).toLocaleString('tr-TR')}
+                      </p>
+                    </div>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '8px' }}>
+                      {lang === 'tr' ? 'Gelen' : 'Received'}
+                    </span>
+                  </div>
+                  <div style={{ 
+                    background: 'rgba(0,0,0,0.2)', 
+                    padding: '15px', 
+                    borderRadius: '10px', 
+                    fontSize: '0.95rem', 
+                    lineHeight: '1.5',
+                    color: '#e2e8f0',
+                    whiteSpace: 'pre-wrap'
+                  }}>
+                    {msg.body}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         ) : (
           <div className="history-container">
@@ -1031,6 +1130,68 @@ function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* COMPOSE MESSAGE MODAL */}
+      {showComposeModal && (
+        <div className="modal-overlay" style={{ zIndex: 60000, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(10px)' }}>
+          <div style={{
+            maxWidth: '550px',
+            width: '90%',
+            background: 'rgba(21, 21, 33, 0.98)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: '24px',
+            padding: '30px',
+            animation: 'modalFadeIn 0.3s ease'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '25px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.5rem' }}>{lang === 'tr' ? 'Yeni Mesaj' : 'New Message'}</h3>
+              <button onClick={() => setShowComposeModal(false)} style={{ background: 'transparent', border: 'none', color: 'white', fontSize: '1.5rem', cursor: 'pointer' }}>✕</button>
+            </div>
+            <form onSubmit={handleSendMessage}>
+              <div className="input-group">
+                <label>{lang === 'tr' ? 'Alıcı' : 'Recipient'}</label>
+                <select 
+                  value={composeData.receiver_email} 
+                  onChange={(e) => setComposeData({...composeData, receiver_email: e.target.value})}
+                  required
+                  style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', border: '1px solid var(--border-color)', color: 'white', marginTop: '8px', padding: '12px', borderRadius: '12px' }}
+                >
+                  <option value="">{lang === 'tr' ? 'Bir kullanıcı seçin...' : 'Select a user...'}</option>
+                  {usersList.map(u => (
+                    <option key={u.email} value={u.email}>{u.full_name} ({u.email})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="input-group">
+                <label>{lang === 'tr' ? 'Konu' : 'Subject'}</label>
+                <input 
+                  type="text" 
+                  value={composeData.subject} 
+                  onChange={(e) => setComposeData({...composeData, subject: e.target.value})}
+                  placeholder={lang === 'tr' ? 'Mesaj konusu' : 'Message subject'}
+                  required 
+                  style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', border: '1px solid var(--border-color)', color: 'white', marginTop: '8px', padding: '12px', borderRadius: '12px' }}
+                />
+              </div>
+              <div className="input-group">
+                <label>{lang === 'tr' ? 'Mesaj' : 'Message'}</label>
+                <textarea 
+                  value={composeData.body} 
+                  onChange={(e) => setComposeData({...composeData, body: e.target.value})}
+                  placeholder={lang === 'tr' ? 'Mesajınızı buraya yazın...' : 'Write your message here...'}
+                  rows="5"
+                  required
+                  style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', border: '1px solid var(--border-color)', color: 'white', marginTop: '8px', padding: '12px', resize: 'none', borderRadius: '12px' }}
+                ></textarea>
+              </div>
+              <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
+                <button type="submit" className="primary-btn" style={{ flex: 1 }}>{lang === 'tr' ? 'Gönder' : 'Send'}</button>
+                <button type="button" className="primary-btn" style={{ flex: 1, background: 'rgba(255,255,255,0.05)' }} onClick={() => setShowComposeModal(false)}>{t.cancel}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {selectedMedia && (
         <div className="modal-overlay" style={{
