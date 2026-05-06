@@ -70,6 +70,11 @@ app.include_router(auth_router, prefix="/auth")
 class ForgotPasswordRequest(BaseModel):
     email: str
 
+class EmailSendRequest(BaseModel):
+    receiver_email: str
+    subject: str
+    body: str
+
 @app.post("/auth/forgot-password")
 async def forgot_password(request: ForgotPasswordRequest, db: Session = Depends(get_db)):
     # 1. Kullanıcıyı kontrol et
@@ -96,17 +101,34 @@ async def forgot_password(request: ForgotPasswordRequest, db: Session = Depends(
 
 @app.get("/emails")
 async def get_emails(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    # Giriş yapan kullanıcının bilgilerini al (receiver_email için)
-    user = db.query(models.User).filter(models.User.id == user_id).first()
+    # Artık DeepmailUser tablosundan kullanıcıyı buluyoruz
+    user = db.query(models.DeepmailUser).filter(models.DeepmailUser.id == user_id).first()
     if not user:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+        raise HTTPException(status_code=404, detail="DeepMail kullanıcısı bulunamadı")
 
-    # Sadece giriş yapmış kullanıcının kendi adresine gelen dahili mailleri listele
     emails = db.query(models.InternalEmail).filter(
         models.InternalEmail.receiver_email == user.email
     ).order_by(models.InternalEmail.created_at.desc()).all()
     
     return emails
+
+@app.post("/emails/send")
+async def send_internal_email(request: EmailSendRequest, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    # Gönderen kullanıcıyı bul (DeepmailUser tablosundan)
+    sender = db.query(models.DeepmailUser).filter(models.DeepmailUser.id == user_id).first()
+    if not sender:
+         raise HTTPException(status_code=404, detail="Gönderen DeepMail kullanıcısı bulunamadı")
+    
+    new_email = models.InternalEmail(
+        receiver_email=request.receiver_email,
+        subject=request.subject,
+        body=f"Kimden: {sender.email}\n\n{request.body}",
+        is_read=False
+    )
+    db.add(new_email)
+    db.commit()
+    
+    return {"message": "Mesaj başarıyla gönderildi"}
 
 # =====================================================
 # ANALYSIS ENDPOINTS

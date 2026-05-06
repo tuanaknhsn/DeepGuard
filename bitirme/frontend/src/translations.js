@@ -22,6 +22,13 @@ export const translations = {
         name_error: "Ad ve Soyad alanları boş bırakılamaz!",
         name_format_error: "Ad ve Soyad sadece harf ve boşluk içermelidir!",
         email_in_use: "Bu e-posta kullanımda, lütfen farklı bir adres deneyin",
+        verification_code: "DOĞRULAMA KODU",
+        verify_email_title: "E-posta Doğrulama",
+        verify_email_desc: "Lütfen e-posta adresinize gönderilen 6 haneli kodu giriniz.",
+        verify_btn: "Doğrula ve Kayıt Ol",
+        resend_code: "Kodu Tekrar Gönder",
+        invalid_code: "Geçersiz doğrulama kodu!",
+        code_sent_msg: "Doğrulama kodunuz DeepMail portalına gönderildi.",
 
         // Sidebar
         main_menu: "ANA MENÜ",
@@ -182,6 +189,13 @@ export const translations = {
         name_error: "First Name and Last Name cannot be empty!",
         name_format_error: "First and Last Name should only contain letters and spaces!",
         email_in_use: "This email is in use, please try a different address",
+        verification_code: "VERIFICATION CODE",
+        verify_email_title: "Email Verification",
+        verify_email_desc: "Please enter the 6-digit code sent to your email address.",
+        verify_btn: "Verify and Sign Up",
+        resend_code: "Resend Code",
+        invalid_code: "Invalid verification code!",
+        code_sent_msg: "Your verification code has been sent to DeepMail portal.",
 
         // Sidebar
         main_menu: "MAIN MENU",

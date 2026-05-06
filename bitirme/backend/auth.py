@@ -6,8 +6,10 @@ import jwt
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 import re
+import random
+from typing import Optional
 from database import SessionLocal
-from models import User
+from models import User, DeepmailUser
 
 router = APIRouter()
 
@@ -46,8 +48,12 @@ def get_current_user_id(authorization: str = Header(...)):
 class UserCreate(BaseModel):
     first_name: str
     last_name: str
-    email: str # EmailStr UTF-8 karakterlere (ü, ş vb.) izin vermediği için str yaptık.
+    email: str 
     password: str
+    code: Optional[str] = None # Kayıt için opsiyonel, ancak signup fonksiyonunda kontrol edilecek
+
+class SignupCodeRequest(BaseModel):
+    email: str
 
 class UserLogin(BaseModel):
     email: str
@@ -63,6 +69,36 @@ class PasswordChange(BaseModel):
     new_password: str
 
 # --- ROUTES (Uç Noktalar) ---
+
+# --- KAYIT İÇİN KOD İSTE ---
+@router.post("/request-signup-code")
+def request_signup_code(data: SignupCodeRequest, db: Session = Depends(get_db)):
+    # 1. E-posta kontrolü
+    try:
+        v = validate_email(data.email, check_deliverability=True, allow_smtputf8=True)
+        valid_email = v.normalized
+    except EmailNotValidError:
+        raise HTTPException(status_code=400, detail="Geçersiz e-posta formatı")
+
+    # 2. Veritabanı kontrolü
+    existing_user = db.query(User).filter(User.email == valid_email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Bu e-posta adresi ile zaten bir hesap oluşturulmuş")
+
+    # 3. Kod oluştur (6 haneli)
+    code = str(random.randint(100000, 999999))
+
+    # 4. "Mail" gönder (InternalEmail tablosuna kaydet)
+    import models
+    new_email = models.InternalEmail(
+        receiver_email=valid_email,
+        subject="DeepGuard Kayıt Doğrulama Kodu",
+        body=f"DeepGuard sistemine kayıt olmak için doğrulama kodunuz: {code}"
+    )
+    db.add(new_email)
+    db.commit()
+
+    return {"message": "Doğrulama kodu gönderildi"}
 
 # --- SIGNUP ---
 @router.post("/signup")
@@ -90,6 +126,21 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.email == valid_email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Bu e-posta adresi ile zaten bir hesap oluşturulmuş")
+
+    # 2.5 Kod doğrulaması (Eğer kod gönderilmişse)
+    if user.code:
+        import models
+        last_email = db.query(models.InternalEmail).filter(
+            models.InternalEmail.receiver_email == valid_email,
+            models.InternalEmail.subject == "DeepGuard Kayıt Doğrulama Kodu"
+        ).order_by(models.InternalEmail.created_at.desc()).first()
+
+        if not last_email:
+            raise HTTPException(status_code=400, detail="Doğrulama kodu bulunamadı. Lütfen tekrar kod isteyin.")
+
+        match = re.search(r"doğrulama kodunuz: (\d{6})", last_email.body)
+        if not match or match.group(1) != user.code:
+            raise HTTPException(status_code=400, detail="Geçersiz doğrulama kodu.")
 
     try:
         hashed_password = pwd_context.hash(user.password)
@@ -239,3 +290,54 @@ def admin_required(authorization: str = Header(...)):
         if isinstance(e, HTTPException):
             raise e
         raise HTTPException(status_code=401, detail="Yetkilendirme hatası")
+
+# --- DEEPMAIL SIGNUP ---
+@router.post("/deepmail/signup")
+def deepmail_signup(user: UserCreate, db: Session = Depends(get_db)):
+    # Sorguyu DeepmailUser tablosunda yapıyoruz
+    existing_user = db.query(DeepmailUser).filter(DeepmailUser.email == user.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="DeepMail: Bu e-posta zaten kayıtlı")
+
+    hashed_password = pwd_context.hash(user.password)
+    new_user = DeepmailUser(
+        first_name=user.first_name,
+        last_name=user.last_name,
+        email=user.email,
+        password_hash=hashed_password
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    
+    # Kayıt sonrası otomatik token üretimi (Otomatik giriş için)
+    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    token = jwt.encode(
+        {"sub": str(new_user.id), "role": new_user.role, "type": "deepmail", "exp": expire},
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+    return {
+        "access_token": token, 
+        "token_type": "bearer", 
+        "email": new_user.email,
+        "message": "DeepMail hesabı başarıyla oluşturuldu"
+    }
+
+# --- DEEPMAIL LOGIN ---
+@router.post("/deepmail/login")
+def deepmail_login(user: UserLogin, db: Session = Depends(get_db)):
+    # Aramayı DeepmailUser tablosunda yapıyoruz
+    db_user = db.query(DeepmailUser).filter(DeepmailUser.email == user.email).first()
+
+    if not db_user or not pwd_context.verify(user.password, db_user.password_hash):
+        raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı")
+
+    # Token üretimi aynı kalabilir
+    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    token = jwt.encode(
+        {"sub": str(db_user.id), "role": db_user.role, "type": "deepmail", "exp": expire},
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+    return {"access_token": token, "token_type": "bearer", "email": db_user.email}
