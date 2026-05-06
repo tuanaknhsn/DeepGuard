@@ -364,6 +364,7 @@ function Dashboard() {
     // --- 1. TÜRKÇE FONTU VE AYARLAR ---
     doc.addFileToVFS("Roboto-Regular.ttf", robotoBase64);
     doc.addFont("Roboto-Regular.ttf", "Roboto", "normal");
+    doc.addFont("Roboto-Regular.ttf", "Roboto", "bold");
     doc.setFont("Roboto");
 
     const date = data.created_at ? new Date(data.created_at).toLocaleString('tr-TR') : new Date().toLocaleString('tr-TR');
@@ -449,7 +450,7 @@ function Dashboard() {
     autoTable(doc, {
       startY: 105,
       styles: { 
-        font: "courier", 
+        font: "Roboto", 
         fontSize: 9, 
         cellPadding: 4, 
         textColor: [255, 255, 255], 
@@ -473,6 +474,7 @@ function Dashboard() {
 
     // --- 7. SORUMLULUK REDDİ (Kırmızı) ---
     const finalY = doc.lastAutoTable.finalY || 180;
+    doc.setFont("Roboto");
     doc.setFontSize(9);
     doc.setTextColor(239, 68, 68);
     doc.text(lang === 'tr' ? "Yasal Bilgilendirme ve Sorumluluk Reddi" : "Legal Notice and Disclaimer", 14, finalY + 15);
