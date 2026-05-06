@@ -1,5 +1,5 @@
 import Sidebar from "./Sidebar";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import {
@@ -17,6 +17,14 @@ function AdminPanel() {
   const [stats, setStats] = useState({ total_analyses: 0, top_user: "...", total_users: 0, chart_data: [] });
   const [serverHealth, setServerHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [theme, setTheme] = useState(localStorage.getItem("theme") || "dark");
+  const [passwords, setPasswords] = useState({
+    current: "",
+    new: "",
+    confirm: ""
+  });
+  const [trashDays, setTrashDays] = useState(parseInt(localStorage.getItem("trashDays")) || 30);
+  const [notification, setNotification] = useState({ message: "", type: "", visible: false });
 
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showDemoteModal, setShowDemoteModal] = useState(false);
@@ -39,6 +47,63 @@ function AdminPanel() {
 
   const userRole = localStorage.getItem("userRole");
   const userName = localStorage.getItem("userName") || "Admin";
+
+  // --- BİLDİRİM FONKSİYONU ---
+  const showNotification = (message, type = "info") => {
+    setNotification({ message, type, visible: true });
+    setTimeout(() => {
+      setNotification(prev => ({ ...prev, visible: false }));
+    }, 3000);
+  };
+
+  useEffect(() => {
+    if (theme === "light") {
+      document.body.classList.add("light-mode");
+    } else {
+      document.body.classList.remove("light-mode");
+    }
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  const toggleTheme = (newTheme) => {
+    setTheme(newTheme);
+  };
+
+  const changeLanguage = (newLang) => {
+    localStorage.setItem("lang", newLang);
+    window.location.reload();
+  };
+
+  const handlePasswordUpdate = async (e) => {
+    e.preventDefault();
+    
+    const passRegex = /^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:";'<>?]).{8,}$/;
+    if (!passRegex.test(passwords.new)) {
+      showNotification(t.pass_short, "error");
+      return;
+    }
+
+    if (passwords.new !== passwords.confirm) {
+      showNotification(t.pass_mismatch, "error");
+      setPasswords(prev => ({ ...prev, new: "", confirm: "" }));
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    try {
+      await axios.post("http://localhost:8000/auth/change-password",
+        {
+          current_password: passwords.current,
+          new_password: passwords.new
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      showNotification(t.success_pass, "success");
+      setPasswords({ current: "", new: "", confirm: "" });
+    } catch (err) {
+      showNotification(err.response?.data?.detail || t.server_error, "error");
+    }
+  };
 
   const openAdminModal = (user) => {
     setSelectedUser(user);
@@ -257,6 +322,36 @@ function AdminPanel() {
 
   return (
     <div className="dashboard-layout">
+      {/* MODERN BİLDİRİM PANELİ */}
+      {notification.visible && (
+        <div className={`notification-toast ${notification.type}`} style={{
+          position: 'fixed',
+          top: '30px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          display: 'flex',
+          flexDirection: 'row',
+          padding: '12px 25px',
+          minWidth: '350px',
+          alignItems: 'center',
+          gap: '15px',
+          borderRadius: '100px',
+          background: '#1e1e2e',
+          border: '1px solid rgba(255,255,255,0.1)',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+          zIndex: 50000,
+          animation: 'fadeInDown 0.4s ease'
+        }}>
+          <div style={{ fontSize: '1.2rem' }}>
+            {notification.type === 'success' ? '✅' : notification.type === 'error' ? '❌' : 'ℹ️'}
+          </div>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ color: '#f1f5f9', fontSize: '0.85rem', fontWeight: '500' }}>
+              {notification.message}
+            </div>
+          </div>
+        </div>
+      )}
       {/* SIDEBAR */}
       <Sidebar 
         activeTab={activeTab} 
@@ -612,6 +707,156 @@ function AdminPanel() {
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* AYARLAR BÖLÜMÜ */}
+        {activeTab === 'settings' && (
+          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
+            <div style={{ maxWidth: '1000px', margin: '0', textAlign: 'left' }}>
+              <h2 style={{ marginBottom: '30px', fontSize: '1.8rem', fontWeight: '700', color: 'var(--text-main)' }}>
+                {t.sys_settings}
+              </h2>
+              
+              <div className="stat-card" style={{ padding: '35px', marginBottom: '30px', borderLeft: '4px solid #f87171' }}>
+                <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ background: '#f87171', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>👤</div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.account_profile}</h3>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                      {t.profile_desc}
+                    </p>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '30px' }}>
+                  <div className="input-group" style={{ margin: 0 }}>
+                    <label style={{ color: 'var(--text-muted)', fontWeight: '600', fontSize: '0.75rem', letterSpacing: '1px' }}>{t.full_name}</label>
+                    <input
+                      type="text"
+                      value={localStorage.getItem("userName")}
+                      readOnly
+                      style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px', cursor: 'default' }}
+                    />
+                  </div>
+                  <div className="input-group" style={{ margin: 0 }}>
+                    <label style={{ color: 'var(--text-muted)', fontWeight: '600', fontSize: '0.75rem', letterSpacing: '1px' }}>{t.email}</label>
+                    <input
+                      type="text"
+                      value={localStorage.getItem("email") || "Email not found"}
+                      readOnly
+                      style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px', cursor: 'default' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="stat-card" style={{ padding: '35px', marginBottom: '30px', borderLeft: '4px solid #3b82f6' }}>
+                <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ background: '#3b82f6', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🌐</div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.language}</h3>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.ui_desc}</p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-dark)', padding: '25px', borderRadius: '15px', border: '1px solid var(--border-color)', maxWidth: '800px' }}>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: '600', fontSize: '1rem' }}>{t.language}</p>
+                  </div>
+                  <div style={{ display: 'flex', background: 'var(--card-bg)', padding: '5px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                    <button onClick={() => changeLanguage('tr')} style={{ padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: lang === 'tr' ? '#f87171' : 'transparent', color: lang === 'tr' ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>Türkçe</button>
+                    <button onClick={() => changeLanguage('en')} style={{ padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: lang === 'en' ? '#f87171' : 'transparent', color: lang === 'en' ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>English</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="stat-card" style={{ padding: '35px', borderLeft: '4px solid #8b5cf6', marginBottom: '30px' }}>
+                <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ background: '#8b5cf6', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🎨</div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.ui_appearance}</h3>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.ui_desc}</p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-dark)', padding: '25px', borderRadius: '15px', border: '1px solid var(--border-color)', maxWidth: '800px' }}>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: '600', fontSize: '1rem' }}>{t.theme}</p>
+                  </div>
+                  <div style={{ display: 'flex', background: 'var(--card-bg)', padding: '5px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                    <button onClick={() => toggleTheme('light')} style={{ padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: theme === 'light' ? '#f87171' : 'transparent', color: theme === 'light' ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>☀️ {t.light}</button>
+                    <button onClick={() => toggleTheme('dark')} style={{ padding: '10px 25px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: theme === 'dark' ? '#f87171' : 'transparent', color: theme === 'dark' ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>🌙 {t.dark}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="stat-card" style={{ padding: '35px', marginTop: '0', borderLeft: '4px solid #ef4444', marginBottom: '30px' }}>
+                <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ background: '#ef4444', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🗑️</div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.trash_retention}</h3>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.trash_desc}</p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-dark)', padding: '25px', borderRadius: '15px', border: '1px solid var(--border-color)', maxWidth: '800px' }}>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: '600', fontSize: '1rem' }}>{t.trash_retention}</p>
+                  </div>
+                  <div style={{ display: 'flex', background: 'var(--card-bg)', padding: '5px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                    {[7, 21, 30].map(days => (
+                      <button key={days} onClick={() => { setTrashDays(days); localStorage.setItem("trashDays", days); }} style={{ padding: '10px 20px', border: 'none', borderRadius: '10px', cursor: 'pointer', background: trashDays === days ? '#ef4444' : 'transparent', color: trashDays === days ? 'white' : 'var(--text-muted)', fontWeight: '600' }}>{days} {lang === 'tr' ? 'Gün' : 'Days'}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="stat-card" style={{ padding: '35px', marginTop: '0', borderLeft: '4px solid #f59e0b' }}>
+                <div style={{ display: 'flex', alignItems: 'start', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ background: '#f59e0b', padding: '12px', borderRadius: '12px', fontSize: '1.5rem' }}>🔐</div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '700' }}>{t.security_settings}</h3>
+                    <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{t.security_desc}</p>
+                  </div>
+                </div>
+                <form onSubmit={handlePasswordUpdate} style={{ maxWidth: '800px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '20px' }}>
+                    <div className="input-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.current_pass}</label>
+                      <input type="password" value={passwords.current} onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} placeholder="••••••••" required style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }} />
+                    </div>
+                    <div className="input-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.new_pass}</label>
+                      <input type="password" value={passwords.new} onChange={(e) => setPasswords({ ...passwords, new: e.target.value })} placeholder="••••••••" required style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }} />
+                      {passwords.new && (
+                        <div style={{ marginTop: '10px' }}>
+                          <div className="strength-bar-container" style={{ marginBottom: '5px' }}>
+                            <div className="strength-bar" style={{ width: getPasswordStrength(passwords.new).width, backgroundColor: getPasswordStrength(passwords.new).color }} />
+                          </div>
+                          <div className="strength-text" style={{ color: getPasswordStrength(passwords.new).color, fontSize: '0.65rem' }}>{getPasswordStrength(passwords.new).label}</div>
+                        </div>
+                      )}
+                    </div>
+                    <div className="input-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '0.7rem', letterSpacing: '1px' }}>{t.confirm_password}</label>
+                      <input type="password" value={passwords.confirm} onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })} placeholder="••••••••" required style={{ background: 'var(--bg-dark)', border: '1px solid var(--border-color)', marginTop: '8px' }} />
+                    </div>
+                  </div>
+                  <button type="submit" className="primary-btn" style={{ width: 'auto', marginTop: '25px', padding: '12px 30px', fontSize: '0.9rem', background: '#f59e0b' }}>{t.update_pass}</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* GELEN KUTUSU BÖLÜMÜ */}
+        {activeTab === 'inbox' && (
+          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
+            <h2 style={{ color: 'var(--text-main)', marginBottom: '30px' }}>📩 {t.admin_inbox}</h2>
+            <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
+              <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
+              <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Yönetici gelen kutusu şu an boş.' : 'Admin inbox is currently empty.'}</h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '10px' }}>
+                {lang === 'tr' ? 'Sistem raporları ve kullanıcı bildirimleri burada görünecektir.' : 'System reports and user notifications will appear here.'}
+              </p>
+            </div>
           </div>
         )}
 

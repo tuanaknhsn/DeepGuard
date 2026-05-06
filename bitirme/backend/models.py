@@ -32,3 +32,13 @@ class Analysis(Base):
     is_deleted = Column(Boolean, default=False) # Silindi mi?
     deleted_at = Column(TIMESTAMP, nullable=True) # Ne zaman silindi?
     is_favorite = Column(Boolean, default=False) # Favorilere eklendi mi?
+
+class InternalEmail(Base):
+    __tablename__ = "internal_emails"
+
+    id = Column(Integer, primary_key=True, index=True)
+    receiver_email = Column(String(255), nullable=False)
+    subject = Column(String(255))
+    body = Column(Text)
+    is_read = Column(Boolean, default=False)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)

@@ -13,6 +13,8 @@ import tempfile
 import os
 import time 
 import psutil
+import random
+from pydantic import BaseModel
 
 # Sunucu başlangıç zamanı (Uptime için)
 start_time = time.time()
@@ -38,7 +40,7 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 # --------------------
 # CORS
 # --------------------
-origins = ["*"] 
+origins = ["http://localhost:3000", "http://localhost:3001"] 
 
 app.add_middleware(
     CORSMiddleware,
@@ -56,6 +58,51 @@ def get_db():
         db.close()
 
 app.include_router(auth_router, prefix="/auth")
+
+# -----------------------------------------------------
+# INTERNAL EMAIL & AUTH EXTENSIONS
+# -----------------------------------------------------
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+@app.post("/auth/forgot-password")
+async def forgot_password(request: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    # 1. Kullanıcıyı kontrol et
+    user = db.query(models.User).filter(models.User.email == request.email).first()
+    if not user:
+        # Güvenlik nedeniyle "bulunamadı" demek yerine "kod gönderildi" (email varsa) simülasyonu yapılabilir 
+        # ama burada ister net: "veritabanında kullanıcıyı kontrol etsin"
+        raise HTTPException(status_code=404, detail="Bu e-posta adresine kayıtlı kullanıcı bulunamadı")
+
+    # 2. 6 haneli rastgele kod üret
+    reset_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+
+    # 3. InternalEmail tablosuna kaydet
+    new_email = models.InternalEmail(
+        receiver_email=user.email,
+        subject="DeepGuard Doğrulama Kodu",
+        body=f"Merhaba {user.first_name},\n\nŞifre sıfırlama işleminiz için doğrulama kodunuz: {reset_code}\n\nBu kod 10 dakika geçerlidir.",
+        is_read=False
+    )
+    db.add(new_email)
+    db.commit()
+
+    return {"message": "Doğrulama kodu dahili mail adresinize gönderildi."}
+
+@app.get("/emails")
+async def get_emails(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    # Giriş yapan kullanıcının bilgilerini al (receiver_email için)
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+
+    # Sadece giriş yapmış kullanıcının kendi adresine gelen dahili mailleri listele
+    emails = db.query(models.InternalEmail).filter(
+        models.InternalEmail.receiver_email == user.email
+    ).order_by(models.InternalEmail.created_at.desc()).all()
+    
+    return emails
 
 # =====================================================
 # ANALYSIS ENDPOINTS

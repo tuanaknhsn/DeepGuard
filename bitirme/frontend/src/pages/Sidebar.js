@@ -67,6 +67,11 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                             onClick={() => handleMenuClick('analyses')}>
                             🔍 {t.admin_analyses || "Sistem Analizleri"}
                         </div>
+                        <div className={`menu-item ${activeTab === 'inbox' ? 'active' : ''}`}
+                            style={{ color: activeTab === 'inbox' ? '#f87171' : 'white', borderColor: activeTab === 'inbox' ? '#f87171' : 'transparent' }}
+                            onClick={() => handleMenuClick('inbox')}>
+                            📩 {t.admin_inbox || "Gelen Kutusu"}
+                        </div>
                         <div className="menu-item" onClick={() => handleMenuClick('dashboard_return')}>🔙 {t.admin_return || "Dashboard'a Dön"}</div>
 
                         <p className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</p>
@@ -87,6 +92,7 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
                         <div className="sidebar-label">{t.main_menu || "ANA MENÜ"}</div>
                         <div className={`menu-item ${activeTab === 'analiz' ? 'active' : ''}`} onClick={() => handleMenuClick('analiz')}>🔍 {t.analysis || "Analiz"}</div>
                         <div className={`menu-item ${activeTab === 'gecmis' ? 'active' : ''}`} onClick={() => handleMenuClick('gecmis')}>📊 {t.history || "Geçmiş"}</div>
+                        <div className={`menu-item ${activeTab === 'inbox' ? 'active' : ''}`} onClick={() => handleMenuClick('inbox')}>📩 {t.inbox || "Gelen Kutusu"}</div>
                         <div className={`menu-item ${activeTab === 'favoriler' ? 'active' : ''}`} onClick={() => handleMenuClick('favoriler')}>💖 {t.favorites || "Favoriler"}</div>
                         <div className={`menu-item ${activeTab === 'cop' ? 'active' : ''}`} onClick={() => handleMenuClick('cop')}>🗑️ {t.trash || "Son Silinenler"}</div>
 

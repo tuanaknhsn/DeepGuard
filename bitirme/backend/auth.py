@@ -12,7 +12,7 @@ from models import User
 router = APIRouter()
 
 # --- NOT: Sistem UTF-8 desteklemektedir (Türkçe karakterler dahil: ğ, ü, ş, ı, ö, ç) ---
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 SECRET_KEY = "supersecretkey" 
 ALGORITHM = "HS256"
@@ -55,6 +55,7 @@ class UserLogin(BaseModel):
 
 class PasswordReset(BaseModel):
     email: str
+    code: str
     new_password: str
 
 class PasswordChange(BaseModel):
@@ -150,14 +151,31 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
         "role": db_user.role
     }
 
-# --- ŞİFRE SIFIRLAMA (Giriş yapmadan, E-posta ile) ---
+# --- ŞİFRE SIFIRLAMA (Dahili Mail Kodu İle) ---
 @router.post("/reset-password")
 def reset_password(data: PasswordReset, db: Session = Depends(get_db)):
+    # 1. Kullanıcıyı bul
     user = db.query(User).filter(User.email == data.email).first()
-    
     if not user:
         raise HTTPException(status_code=404, detail="Bu e-posta adresine ait kullanıcı bulunamadı.")
 
+    # 2. Son gönderilen kodu kontrol et (InternalEmail tablosundan)
+    import models # main.py'den farklı olarak auth.py içinde import
+    last_email = db.query(models.InternalEmail).filter(
+        models.InternalEmail.receiver_email == data.email,
+        models.InternalEmail.subject == "DeepGuard Doğrulama Kodu"
+    ).order_by(models.InternalEmail.created_at.desc()).first()
+
+    if not last_email:
+        raise HTTPException(status_code=400, detail="Doğrulama kodu bulunamadı. Lütfen tekrar kod isteyin.")
+
+    # Kodu body içerisinden ayıkla (Örn: "...doğrulama kodunuz: 123456")
+    import re
+    match = re.search(r"doğrulama kodunuz: (\d{6})", last_email.body)
+    if not match or match.group(1) != data.code:
+        raise HTTPException(status_code=400, detail="Geçersiz doğrulama kodu.")
+
+    # 3. Şifreyi güncelle
     user.password_hash = pwd_context.hash(data.new_password)
     db.commit()
 
@@ -181,7 +199,30 @@ def change_password(
     user.password_hash = pwd_context.hash(data.new_password)
     db.commit()
 
-    return {"message": "Şifreniz başarıyla değiştirildi."}
+    return {"message": "Şifreniz başarıyla güncellendi."}
+
+class VerifyCodeRequest(BaseModel):
+    email: str
+    code: str
+
+@router.post("/verify-reset-code")
+def verify_reset_code(data: VerifyCodeRequest, db: Session = Depends(get_db)):
+    import models
+    import re
+    
+    last_email = db.query(models.InternalEmail).filter(
+        models.InternalEmail.receiver_email == data.email,
+        models.InternalEmail.subject == "DeepGuard Doğrulama Kodu"
+    ).order_by(models.InternalEmail.created_at.desc()).first()
+
+    if not last_email:
+        raise HTTPException(status_code=400, detail="Doğrulama kodu bulunamadı.")
+
+    match = re.search(r"doğrulama kodunuz: (\d{6})", last_email.body)
+    if not match or match.group(1) != data.code:
+        raise HTTPException(status_code=400, detail="Geçersiz doğrulama kodu.")
+
+    return {"message": "Kod doğrulandı."}
 
 # --- ADMIN KONTROLÜ (DEPENDENCY) ---
 def admin_required(authorization: str = Header(...)):

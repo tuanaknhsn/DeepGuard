@@ -977,6 +977,17 @@ function Dashboard() {
               ))
             )}
           </div>
+        ) : activeTab === 'inbox' ? (
+          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
+            <h2 style={{ color: 'var(--text-main)', marginBottom: '30px' }}>📩 {t.inbox}</h2>
+            <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
+              <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
+              <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Gelen kutunuz şu an boş.' : 'Your inbox is currently empty.'}</h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '10px' }}>
+                {lang === 'tr' ? 'Sistem bildirimleri ve mesajlar burada görünecektir.' : 'System notifications and messages will appear here.'}
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="history-container">
             {history.length === 0 ? (
