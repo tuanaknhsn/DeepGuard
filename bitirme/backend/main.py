@@ -112,7 +112,6 @@ async def get_emails(user_id: int = Depends(get_current_user_id), db: Session = 
     
     return emails
 
-<<<<<<< HEAD
 @app.post("/emails/send")
 async def send_internal_email(request: EmailSendRequest, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     # Gönderen kullanıcıyı bul (DeepmailUser tablosundan)
@@ -124,40 +123,11 @@ async def send_internal_email(request: EmailSendRequest, user_id: int = Depends(
         receiver_email=request.receiver_email,
         subject=request.subject,
         body=f"Kimden: {sender.email}\n\n{request.body}",
-=======
-class EmailSendRequest(BaseModel):
-    receiver_email: str
-    subject: str
-    body: str
-
-@app.post("/emails/send")
-async def send_email(request: EmailSendRequest, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    # 1. Gönderen kullanıcıyı bul
-    sender = db.query(models.User).filter(models.User.id == user_id).first()
-    if not sender:
-        raise HTTPException(status_code=404, detail="Gönderen kullanıcı bulunamadı")
-
-    # 2. Alıcıyı kontrol et
-    receiver = db.query(models.User).filter(models.User.email == request.receiver_email).first()
-    if not receiver:
-        raise HTTPException(status_code=404, detail="Alıcı e-posta adresi sistemde kayıtlı değil")
-
-    # 3. Mesajı kaydet
-    new_email = models.InternalEmail(
-        receiver_email=request.receiver_email,
-        subject=request.subject,
-        body=f"--- Gönderen: {sender.first_name} {sender.last_name} ({sender.email}) ---\n\n{request.body}",
->>>>>>> 1d73069df0abfd002609b7cc135a93a307113c01
         is_read=False
     )
     db.add(new_email)
     db.commit()
-<<<<<<< HEAD
     
-    return {"message": "Mesaj başarıyla gönderildi"}
-
-=======
-
     return {"message": "Mesaj başarıyla gönderildi"}
 
 @app.get("/admin/users-list")
@@ -213,7 +183,7 @@ async def get_users_list_simple(db: Session = Depends(get_db)):
     users = db.query(models.User).all()
     return [{"full_name": f"{u.first_name} {u.last_name}", "email": u.email} for u in users]
 
->>>>>>> 1d73069df0abfd002609b7cc135a93a307113c01
+
 # =====================================================
 # ANALYSIS ENDPOINTS
 # =====================================================

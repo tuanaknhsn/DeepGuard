@@ -7,7 +7,6 @@ const API_BASE = 'http://127.0.0.1:8000';
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem('access_token'));
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'signup'
-  const [signupStep, setSignupStep] = useState(1); // 1: Info, 2: OTP
   const [signupData, setSignupData] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '', code: '' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,21 +14,6 @@ function App() {
   const [selectedEmail, setSelectedEmail] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  // --- MESSAGING STATE ---
-  const [showComposeModal, setShowComposeModal] = useState(false);
-  const [usersList, setUsersList] = useState([]);
-  const [composeData, setComposeData] = useState({
-    receiver_email: '',
-    subject: '',
-    body: ''
-  });
-  const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
-
-  const showToast = (message, type = 'success') => {
-    setToast({ visible: true, message, type });
-    setTimeout(() => setToast({ visible: false, message: '', type: 'success' }), 3000);
-  };
 
   // --- ÇIKIŞ FONKSİYONU ---
   const handleLogout = useCallback(() => {
@@ -61,7 +45,6 @@ function App() {
     }
   }, [handleLogout]);
 
-<<<<<<< HEAD
   // --- KAYIT TAMAMLA (Kodsuz) ---
   const handleSimpleSignup = async (e) => {
     e.preventDefault();
@@ -89,17 +72,6 @@ function App() {
       setLoading(false);
     }
   };
-=======
-  // --- KULLANICI LİSTESİNİ ÇEKME ---
-  const fetchUsers = useCallback(async () => {
-    try {
-      const response = await axios.get(`${API_BASE}/admin/users-list`);
-      setUsersList(response.data);
-    } catch (err) {
-      console.error("Kullanıcı listesi çekilemedi");
-    }
-  }, []);
->>>>>>> 1d73069df0abfd002609b7cc135a93a307113c01
 
   // --- GİRİŞ FONKSİYONU ---
   const handleLogin = async (e) => {
@@ -127,37 +99,14 @@ function App() {
     }
   };
 
-  // --- MESAJ GÖNDERME ---
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    const token = localStorage.getItem('access_token');
-    if (!token) return;
-    
-    setLoading(true);
-    try {
-      await axios.post(`${API_BASE}/emails/send`, composeData, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      showToast('Mesaj başarıyla gönderildi!');
-      setShowComposeModal(false);
-      setComposeData({ receiver_email: '', subject: '', body: '' });
-      fetchEmails(); // Listeyi yenile
-    } catch (err) {
-      showToast(err.response?.data?.detail || 'Mesaj gönderilemedi.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // --- REAL-TIME POLLING (10 Saniye) ---
   useEffect(() => {
     if (isLoggedIn) {
       fetchEmails();
-      fetchUsers();
       const interval = setInterval(fetchEmails, 10000);
       return () => clearInterval(interval);
     }
-  }, [isLoggedIn, fetchEmails, fetchUsers]);
+  }, [isLoggedIn, fetchEmails]);
 
   if (!isLoggedIn) {
     return (
@@ -172,7 +121,6 @@ function App() {
           </div>
 
           {error && <div className="error-bar">{error}</div>}
-<<<<<<< HEAD
 
           {authMode === 'login' ? (
             <form onSubmit={handleLogin}>
@@ -216,19 +164,6 @@ function App() {
               </div>
             </form>
           )}
-=======
-          <form onSubmit={handleLogin}>
-            <div className="form-group">
-              <label>E-POSTA</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="isminiz@deepguard.com" required />
-            </div>
-            <div className="form-group">
-              <label>ŞİFRE</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
-            </div>
-            <button type="submit" className="login-btn" disabled={loading}>{loading ? 'Giriş Yapılıyor...' : 'Sisteme Bağlan'}</button>
-          </form>
->>>>>>> 1d73069df0abfd002609b7cc135a93a307113c01
         </div>
       </div>
     );
@@ -236,68 +171,6 @@ function App() {
 
   return (
     <div className="inbox-layout">
-      {/* TOAST NOTIFICATION */}
-      {toast.visible && (
-        <div className={`toast ${toast.type}`}>
-          {toast.message}
-        </div>
-      )}
-
-      {/* COMPOSE MODAL */}
-      {showComposeModal && (
-        <div className="modal-overlay">
-          <div className="compose-modal">
-            <div className="modal-header">
-              <h3>Yeni Mesaj Oluştur</h3>
-              <button className="close-btn" onClick={() => setShowComposeModal(false)}>×</button>
-            </div>
-            <form onSubmit={handleSendMessage}>
-              <div className="modal-body">
-                <div className="input-group">
-                  <label>Alıcı</label>
-                  <select 
-                    value={composeData.receiver_email} 
-                    onChange={(e) => setComposeData({...composeData, receiver_email: e.target.value})}
-                    required
-                  >
-                    <option value="">Bir alıcı seçin...</option>
-                    {usersList.map(u => (
-                      <option key={u.email} value={u.email}>{u.full_name} ({u.email})</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="input-group">
-                  <label>Konu</label>
-                  <input 
-                    type="text" 
-                    value={composeData.subject} 
-                    onChange={(e) => setComposeData({...composeData, subject: e.target.value})}
-                    placeholder="Mesaj konusu"
-                    required 
-                  />
-                </div>
-                <div className="input-group">
-                  <label>Mesaj</label>
-                  <textarea 
-                    value={composeData.body} 
-                    onChange={(e) => setComposeData({...composeData, body: e.target.value})}
-                    placeholder="Mesajınızı buraya yazın..."
-                    rows="6"
-                    required
-                  ></textarea>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="cancel-btn" onClick={() => setShowComposeModal(false)}>İptal</button>
-                <button type="submit" className="send-btn" disabled={loading}>
-                  {loading ? 'Gönderiliyor...' : 'Gönder'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       <nav className="top-nav">
         <div className="brand">🛡️ DEEPMAIL <span className="tag">Portal</span></div>
         <div className="user-info">
@@ -308,10 +181,7 @@ function App() {
 
       <div className="content-area">
         <aside className="email-sidebar">
-          <div className="sidebar-header">
-            Gelen Kutusu
-            <button className="compose-btn" onClick={() => setShowComposeModal(true)}>+ Oluştur</button>
-          </div>
+          <div className="sidebar-header">Gelen Kutusu</div>
           {emails.length === 0 ? (
             <div className="no-mails">Mesaj bulunamadı.</div>
           ) : (
@@ -334,11 +204,8 @@ function App() {
               <div className="viewer-header">
                 <h2>{selectedEmail.subject}</h2>
                 <div className="meta">
-<<<<<<< HEAD
                   <span>Alıcı: {selectedEmail.receiver_email}</span>
                   <br />
-=======
->>>>>>> 1d73069df0abfd002609b7cc135a93a307113c01
                   <span>Tarih: {new Date(selectedEmail.created_at).toLocaleString('tr-TR')}</span>
                 </div>
               </div>
