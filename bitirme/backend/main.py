@@ -158,25 +158,137 @@ async def send_internal_message(request: MessageSendRequest, user_id: int = Depe
         receiver_email=request.receiver_email,
         subject=request.subject,
         body=request.body,
-        is_read=False
+        is_read=False,
+        is_important=False,
+        is_spam=False,
+        is_deleted=False
     )
     db.add(new_msg)
     db.commit()
-    return {"message": "Mesaj başarıyla gönderildi"}
+    db.refresh(new_msg)
+    return {"status": "success", "message": "Mesaj başarıyla gönderildi", "message_id": new_msg.id}
 
-@app.get("/messages/inbox")
-async def get_message_inbox(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    # Kullanıcının e-postasını al
+@app.get("/messages/folder/{folder}")
+async def get_messages_by_folder(folder: str, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
 
-    # Mesajları tarihe göre tersten getir
-    messages = db.query(models.InternalMessage).filter(
-        models.InternalMessage.receiver_email == user.email
-    ).order_by(models.InternalMessage.created_at.desc()).all()
-    
+    query = db.query(
+        models.InternalMessage,
+        models.User.first_name,
+        models.User.last_name,
+        models.User.email
+    ).join(
+        models.User, models.InternalMessage.sender_id == models.User.id
+    )
+
+    if folder == "inbox":
+        query = query.filter(
+            models.InternalMessage.receiver_email == user.email,
+            models.InternalMessage.is_deleted == False,
+            models.InternalMessage.is_spam == False
+        )
+    elif folder == "sent":
+        query = query.filter(models.InternalMessage.sender_id == user_id)
+    elif folder == "important":
+        query = query.filter(
+            ((models.InternalMessage.receiver_email == user.email) | (models.InternalMessage.sender_id == user_id)),
+            models.InternalMessage.is_important == True,
+            models.InternalMessage.is_deleted == False
+        )
+    elif folder == "spam":
+        query = query.filter(
+            models.InternalMessage.receiver_email == user.email,
+            models.InternalMessage.is_spam == True,
+            models.InternalMessage.is_deleted == False
+        )
+    elif folder == "trash":
+        query = query.filter(
+            models.InternalMessage.receiver_email == user.email,
+            models.InternalMessage.is_deleted == True
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Geçersiz klasör")
+
+    results = query.order_by(models.InternalMessage.created_at.desc()).all()
+
+    messages = []
+    for msg, first, last, email in results:
+        messages.append({
+            "id": msg.id,
+            "sender_id": msg.sender_id,
+            "sender_name": f"{first} {last}",
+            "sender_email": email,
+            "receiver_email": msg.receiver_email,
+            "subject": msg.subject,
+            "body": msg.body,
+            "created_at": msg.created_at,
+            "is_read": msg.is_read,
+            "is_important": msg.is_important,
+            "is_spam": msg.is_spam,
+            "is_deleted": msg.is_deleted
+        })
+
     return messages
+
+@app.patch("/messages/favorite/{message_id}")
+async def toggle_message_favorite(message_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    # Hem alıcı hem de gönderen önemli olarak işaretleyebilsin
+    msg = db.query(models.InternalMessage).filter(
+        models.InternalMessage.id == message_id
+    ).filter(
+        (models.InternalMessage.receiver_email == user.email) | (models.InternalMessage.sender_id == user_id)
+    ).first()
+    
+    if not msg: raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+    msg.is_important = not msg.is_important
+    db.commit()
+    return {"is_important": msg.is_important}
+
+@app.patch("/messages/trash/{message_id}")
+async def toggle_message_trash(message_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    msg = db.query(models.InternalMessage).filter(
+        models.InternalMessage.id == message_id
+    ).filter(
+        (models.InternalMessage.receiver_email == user.email) | (models.InternalMessage.sender_id == user_id)
+    ).first()
+    
+    if not msg: raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+    msg.is_deleted = not msg.is_deleted
+    db.commit()
+    return {"is_deleted": msg.is_deleted}
+
+@app.patch("/messages/spam/{message_id}")
+async def toggle_message_spam(message_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    msg = db.query(models.InternalMessage).filter(
+        models.InternalMessage.id == message_id
+    ).filter(
+        (models.InternalMessage.receiver_email == user.email) | (models.InternalMessage.sender_id == user_id)
+    ).first()
+    
+    if not msg: raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+    msg.is_spam = not msg.is_spam
+    db.commit()
+    return {"is_spam": msg.is_spam}
+
+@app.patch("/messages/{message_id}/read")
+async def mark_message_as_read(message_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    message = db.query(models.InternalMessage).filter(
+        models.InternalMessage.id == message_id,
+        models.InternalMessage.receiver_email == user.email
+    ).first()
+    
+    if not message:
+        raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+    
+    message.is_read = True
+    db.commit()
+    return {"status": "success", "message": "Mesaj okundu olarak işaretlendi"}
 
 @app.get("/users/list")
 async def get_users_list_simple(db: Session = Depends(get_db)):

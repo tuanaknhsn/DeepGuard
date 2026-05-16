@@ -41,6 +41,9 @@ class InternalEmail(Base):
     subject = Column(String(255))
     body = Column(Text)
     is_read = Column(Boolean, default=False)
+    is_important = Column(Boolean, default=False)
+    is_spam = Column(Boolean, default=False)
+    is_deleted = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, default=datetime.utcnow)
 
 class DeepmailUser(Base):
@@ -63,4 +66,7 @@ class InternalMessage(Base):
     subject = Column(String(255))
     body = Column(Text)
     is_read = Column(Boolean, default=False)
+    is_important = Column(Boolean, default=False)
+    is_spam = Column(Boolean, default=False)
+    is_deleted = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, default=datetime.utcnow)

@@ -75,7 +75,7 @@ class PasswordChange(BaseModel):
 def request_signup_code(data: SignupCodeRequest, db: Session = Depends(get_db)):
     # 1. E-posta kontrolü
     try:
-        v = validate_email(data.email, check_deliverability=True, allow_smtputf8=True)
+        v = validate_email(data.email, check_deliverability=False, allow_smtputf8=True)
         valid_email = v.normalized
     except EmailNotValidError:
         raise HTTPException(status_code=400, detail="Geçersiz e-posta formatı")
@@ -108,7 +108,7 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
     # 1. GERÇEK ALAN ADI VE FORMAT KONTROLÜ (DNS Kontrolü)
     try:
         # allow_smtputf8=True: Yerel kısımda Türkçe karakterlere (ü, ö vb.) izin verir.
-        v = validate_email(user.email, check_deliverability=True, allow_smtputf8=True)
+        v = validate_email(user.email, check_deliverability=False, allow_smtputf8=True)
         valid_email = v.normalized
     except EmailNotValidError as e:
         # Eğer e-posta formatı doğru olsa bile alan adı dünyada yoksa hata verir

@@ -28,8 +28,11 @@ function AdminPanel() {
 
   // --- MESSAGING STATE ---
   const [messages, setMessages] = useState([]);
+  const [messageFolder, setMessageFolder] = useState("inbox");
   const [usersList, setUsersList] = useState([]);
   const [showComposeModal, setShowComposeModal] = useState(false);
+  const [selectedMessage, setSelectedMessage] = useState(null);
+  const [showMessageDetail, setShowMessageDetail] = useState(false);
   const [composeData, setComposeData] = useState({ receiver_email: "", subject: "", body: "" });
 
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -39,6 +42,15 @@ function AdminPanel() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
+  const [confirmModal, setConfirmModal] = useState({ 
+    visible: false, 
+    title: "", 
+    message: "", 
+    confirmText: "", 
+    cancelText: "", 
+    onConfirm: () => {}, 
+    isDanger: false 
+  });
 
   // New User Form States
   const [newFirstName, setNewFirstName] = useState("");
@@ -278,15 +290,15 @@ function AdminPanel() {
     }
   };
 
-  const fetchMessages = useCallback(async () => {
+  const fetchMessages = useCallback(async (folder = messageFolder) => {
     const token = localStorage.getItem("token");
     try {
-      const res = await axios.get("http://localhost:8000/messages/inbox", {
+      const res = await axios.get(`http://localhost:8000/messages/folder/${folder}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setMessages(res.data);
     } catch (err) { console.error(err); }
-  }, []);
+  }, [messageFolder]);
 
   const fetchUsersList = useCallback(async () => {
     try {
@@ -294,6 +306,60 @@ function AdminPanel() {
       setUsersList(res.data);
     } catch (err) { console.error(err); }
   }, []);
+
+  const handleMessageClick = async (msg) => {
+    setSelectedMessage(msg);
+    setShowMessageDetail(true);
+    
+    if (!msg.is_read) {
+      const token = localStorage.getItem("token");
+      try {
+        await axios.patch(`http://localhost:8000/messages/${msg.id}/read`, {}, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, is_read: true } : m));
+      } catch (err) {
+        console.error("Error marking message as read:", err);
+      }
+    }
+  };
+
+  const handleToggleMessageFavorite = async (e, msgId) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/messages/favorite/${msgId}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(prev => prev.map(m => m.id === msgId ? { ...m, is_important: res.data.is_important } : m));
+      showNotification(res.data.is_important ? (lang === 'tr' ? "Önemli olarak işaretlendi" : "Marked as important") : (lang === 'tr' ? "Önemli işareti kaldırıldı" : "Removed from important"), "success");
+    } catch (err) { console.error(err); }
+  };
+
+  const handleToggleMessageTrash = async (e, msgId) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/messages/trash/${msgId}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(prev => prev.filter(m => m.id !== msgId));
+      showNotification(res.data.is_deleted ? (lang === 'tr' ? "Çöp kutusuna taşındı" : "Moved to trash") : (lang === 'tr' ? "Çöp kutusundan çıkarıldı" : "Removed from trash"), "success");
+    } catch (err) { console.error(err); }
+  };
+
+  const handleToggleMessageSpam = async (e, msgId) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/messages/spam/${msgId}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(prev => prev.filter(m => m.id !== msgId));
+      showNotification(res.data.is_spam ? (lang === 'tr' ? "Spam olarak işaretlendi" : "Marked as spam") : (lang === 'tr' ? "Spam işareti kaldırıldı" : "Removed from spam"), "success");
+    } catch (err) { console.error(err); }
+  };
+
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -329,7 +395,7 @@ function AdminPanel() {
       fetchHealth();
       interval = setInterval(fetchHealth, 10000);
     } else if (activeTab === 'inbox') {
-      fetchMessages();
+      fetchMessages(messageFolder);
       fetchUsersList();
     }
     return () => clearInterval(interval);
@@ -364,6 +430,33 @@ function AdminPanel() {
 
   return (
     <div className="dashboard-layout">
+      {/* GENEL ONAY MODALI */}
+      {confirmModal.visible && (
+        <div className="modal-overlay" style={{ zIndex: 100000, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(10px)' }}>
+          <div className="modal-content glass-modal" style={{ maxWidth: '450px', padding: '40px', border: confirmModal.isDanger ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ fontSize: '3.5rem', marginBottom: '20px' }}>{confirmModal.isDanger ? '⚠️' : '❓'}</div>
+            <h3 style={{ color: confirmModal.isDanger ? '#ef4444' : '#fff', marginBottom: '15px' }}>{confirmModal.title}</h3>
+            <p style={{ color: 'var(--text-muted)', marginBottom: '35px', lineHeight: '1.6' }}>{confirmModal.message}</p>
+            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
+              <button 
+                className="primary-btn" 
+                style={{ background: confirmModal.isDanger ? '#ef4444' : 'linear-gradient(135deg, #6366f1, #a855f7)', border: 'none', minWidth: '120px' }}
+                onClick={() => { confirmModal.onConfirm(); setConfirmModal({...confirmModal, visible: false}); }}
+              >
+                {confirmModal.confirmText}
+              </button>
+              <button 
+                className="primary-btn" 
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', minWidth: '120px' }}
+                onClick={() => setConfirmModal({...confirmModal, visible: false})}
+              >
+                {confirmModal.cancelText}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODERN BİLDİRİM PANELİ */}
       {notification.visible && (
         <div className={`notification-toast ${notification.type}`} style={{
@@ -888,72 +981,167 @@ function AdminPanel() {
           </div>
         )}
 
-        {/* GELEN KUTUSU BÖLÜMÜ */}
         {activeTab === 'inbox' && (
-          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-              <h2 style={{ color: 'var(--text-main)', margin: 0 }}>📩 {t.admin_inbox}</h2>
+          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease', display: 'flex', gap: '30px', padding: '0', background: 'transparent' }}>
+            {/* SUB-NAVIGATION (ADMIN E-MAIL STYLE) */}
+            <div style={{ 
+              width: '240px', 
+              background: 'rgba(255,255,255,0.03)', 
+              borderRadius: '24px', 
+              padding: '20px', 
+              display: 'flex', 
+              flexDirection: 'column', 
+              gap: '8px',
+              border: '1px solid rgba(255,255,255,0.05)',
+              height: 'fit-content'
+            }}>
               <button 
                 className="primary-btn" 
                 style={{ 
-                  width: 'auto', 
-                  padding: '10px 20px', 
-                  background: 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)',
-                  boxShadow: '0 0 15px rgba(248, 113, 113, 0.4)',
+                  marginBottom: '20px', 
+                  background: 'linear-gradient(135deg, #f87171, #ef4444)', 
+                  boxShadow: '0 10px 20px rgba(248, 113, 113, 0.3)',
                   border: 'none',
-                  borderRadius: '12px'
+                  borderRadius: '14px',
+                  fontWeight: '700'
                 }}
                 onClick={() => setShowComposeModal(true)}
               >
                 + {lang === 'tr' ? 'Yeni Mesaj' : 'New Message'}
               </button>
+
+              {[
+                { id: 'inbox', label: lang === 'tr' ? 'Gelen Kutusu' : 'Inbox', icon: '📥' },
+                { id: 'sent', label: lang === 'tr' ? 'Gönderilenler' : 'Sent', icon: '📤' },
+                { id: 'important', label: lang === 'tr' ? 'Önemli' : 'Important', icon: '⭐' },
+                { id: 'spam', label: lang === 'tr' ? 'Spam' : 'Spam', icon: '🚫' },
+                { id: 'trash', label: lang === 'tr' ? 'Çöp Kutusu' : 'Trash', icon: '🗑️' }
+              ].map(folder => (
+                <div 
+                  key={folder.id}
+                  onClick={() => setMessageFolder(folder.id)}
+                  style={{
+                    padding: '12px 18px',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    transition: '0.3s',
+                    background: messageFolder === folder.id ? 'rgba(248, 113, 113, 0.15)' : 'transparent',
+                    color: messageFolder === folder.id ? '#f87171' : 'rgba(255,255,255,0.6)',
+                    fontWeight: messageFolder === folder.id ? '700' : '500',
+                    border: messageFolder === folder.id ? '1px solid rgba(248, 113, 113, 0.2)' : '1px solid transparent'
+                  }}
+                  onMouseOver={(e) => { if (messageFolder !== folder.id) e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
+                  onMouseOut={(e) => { if (messageFolder !== folder.id) e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <span style={{ fontSize: '1.1rem' }}>{folder.icon}</span>
+                  <span>{folder.label}</span>
+                </div>
+              ))}
             </div>
 
-            {messages.length === 0 ? (
-              <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
-                <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
-                <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Yönetici gelen kutusu şu an boş.' : 'Admin inbox is currently empty.'}</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '10px' }}>
-                  {lang === 'tr' ? 'Sistem raporları ve kullanıcı bildirimleri burada görünecektir.' : 'System reports and user notifications will appear here.'}
-                </p>
-              </div>
-            ) : (
-              messages.map((msg) => (
-                <div key={msg.id} className="stat-card history-item" style={{ 
-                  marginBottom: '10px', 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  gap: '10px',
-                  borderLeft: msg.is_read ? 'none' : '4px solid #f87171'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        {!msg.is_read && <div className="unread-dot" style={{ backgroundColor: '#f87171', boxShadow: '0 0 10px #f87171' }} />}
-                        <h4 style={{ margin: 0, fontSize: '1.1rem' }}>{msg.subject}</h4>
-                      </div>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {new Date(msg.created_at).toLocaleString('tr-TR')}
-                      </p>
-                    </div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '8px' }}>
-                      {lang === 'tr' ? 'Gelen' : 'Received'}
-                    </span>
-                  </div>
-                  <div style={{ 
-                    background: 'rgba(0,0,0,0.2)', 
-                    padding: '15px', 
-                    borderRadius: '10px', 
-                    fontSize: '0.95rem', 
-                    lineHeight: '1.5',
-                    color: '#e2e8f0',
-                    whiteSpace: 'pre-wrap'
-                  }}>
-                    {msg.body}
-                  </div>
+            {/* MESSAGE LIST (ADMIN) */}
+            <div style={{ flex: 1 }}>
+              {messages.length === 0 ? (
+                <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)', borderRadius: '24px' }}>
+                  <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
+                  <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Henüz bir mesajınız yok.' : 'You don\'t have any messages yet.'}</h3>
                 </div>
-              ))
-            )}
+              ) : (
+                <div style={{ borderRadius: '24px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', boxShadow: '0 20px 40px rgba(0,0,0,0.2)' }}>
+                  {messages.map((msg, index) => (
+                    <div 
+                      key={msg.id} 
+                      onClick={() => handleMessageClick(msg)}
+                      className="inbox-row"
+                      style={{ 
+                        padding: '20px 25px', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '20px',
+                        cursor: 'pointer',
+                        borderBottom: index === messages.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.05)',
+                        transition: 'all 0.3s ease',
+                        background: msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(248, 113, 113, 0.03)'),
+                        borderLeft: msg.is_important ? '4px solid #fbbf24' : '4px solid transparent'
+                      }}
+                      onMouseOver={(e) => { 
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; 
+                        if (msg.is_important) e.currentTarget.style.borderLeftColor = '#fff';
+                      }}
+                      onMouseOut={(e) => { 
+                        e.currentTarget.style.background = msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(248, 113, 113, 0.03)'); 
+                        if (msg.is_important) e.currentTarget.style.borderLeftColor = '#fbbf24';
+                      }}
+                    >
+                      {/* Importance Star */}
+                      <div 
+                        onClick={(e) => handleToggleMessageFavorite(e, msg.id)}
+                        style={{ 
+                          fontSize: '1.3rem', 
+                          color: msg.is_important ? '#fbbf24' : 'rgba(255,255,255,0.1)', 
+                          cursor: 'pointer',
+                          transition: '0.3s',
+                          textShadow: msg.is_important ? '0 0 10px rgba(251, 191, 36, 0.5)' : 'none'
+                        }}
+                      >
+                        {msg.is_important ? '⭐' : '☆'}
+                      </div>
+
+                      <div style={{ minWidth: '150px', maxWidth: '200px', fontWeight: msg.is_read ? '400' : '700', color: msg.is_read ? 'rgba(255,255,255,0.5)' : 'white', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {messageFolder === 'sent' ? `To: ${msg.receiver_email}` : msg.sender_name}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ fontWeight: msg.is_read ? '400' : '700', color: 'white', marginRight: '10px' }}>{msg.subject}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.9rem' }}>- {msg.body.substring(0, 80)}...</span>
+                      </div>
+
+                      <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                        {new Date(msg.created_at).toLocaleDateString('tr-TR')}
+                      </div>
+
+                      {/* Folder Actions */}
+                      <div style={{ display: 'flex', gap: '10px', marginLeft: '10px' }}>
+                        {messageFolder === 'trash' ? (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleToggleMessageTrash(e, msg.id); }}
+                            style={{ background: 'transparent', border: 'none', color: '#4ade80', cursor: 'pointer', fontSize: '1rem' }}
+                            title={lang === 'tr' ? 'Geri Yükle' : 'Restore'}
+                          >🔄</button>
+                        ) : (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); setConfirmModal({ visible: true, title: t.delete, message: lang === 'tr' ? 'Bu mesajı silmek istediğinize emin misiniz?' : 'Are you sure you want to delete this message?', confirmText: t.yes_confirm, cancelText: t.cancel, onConfirm: () => handleToggleMessageTrash(e, msg.id), isDanger: true }); }}
+                            style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.2)', cursor: 'pointer', fontSize: '1rem' }}
+                            onMouseOver={(e) => e.currentTarget.style.color = '#ef4444'}
+                            onMouseOut={(e) => e.currentTarget.style.color = 'rgba(255,255,255,0.2)'}
+                            title={lang === 'tr' ? 'Sil' : 'Delete'}
+                          >🗑️</button>
+                        )}
+
+                        {messageFolder === 'spam' ? (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleToggleMessageSpam(e, msg.id); }}
+                            style={{ background: 'transparent', border: 'none', color: '#4ade80', cursor: 'pointer', fontSize: '1rem' }}
+                            title={lang === 'tr' ? 'Spam Değil' : 'Not Spam'}
+                          >🛡️</button>
+                        ) : messageFolder !== 'sent' && (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleToggleMessageSpam(e, msg.id); }}
+                            style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.2)', cursor: 'pointer', fontSize: '1rem' }}
+                            onMouseOver={(e) => e.currentTarget.style.color = '#f59e0b'}
+                            onMouseOut={(e) => e.currentTarget.style.color = 'rgba(255,255,255,0.2)'}
+                            title={lang === 'tr' ? 'Spam Olarak İşaretle' : 'Mark as Spam'}
+                          >🚫</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1146,6 +1334,100 @@ function AdminPanel() {
                 onClick={() => setShowDeleteModal(false)}
               >
                 {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MESSAGE DETAIL MODAL (ADMIN) */}
+      {showMessageDetail && selectedMessage && (
+        <div className="modal-overlay" style={{ zIndex: 65000, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(15px)' }} onClick={() => setShowMessageDetail(false)}>
+          <div style={{
+            maxWidth: '700px',
+            width: '90%',
+            background: 'rgba(21, 21, 33, 0.95)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: '28px',
+            padding: '40px',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            animation: 'modalFadeIn 0.3s ease'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '30px' }}>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '800', color: '#fff', letterSpacing: '-0.5px' }}>{selectedMessage.subject}</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
+                  <div style={{ 
+                    background: 'linear-gradient(135deg, #f87171, #ef4444)', 
+                    width: '35px', 
+                    height: '35px', 
+                    borderRadius: '10px', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    fontWeight: 'bold',
+                    color: 'white'
+                  }}>
+                    {selectedMessage.sender_name ? selectedMessage.sender_name[0] : 'S'}
+                  </div>
+                  <div>
+                    <p style={{ margin: 0, fontSize: '1rem', fontWeight: '600', color: '#e2e8f0' }}>{selectedMessage.sender_name}</p>
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>{new Date(selectedMessage.created_at).toLocaleString('tr-TR')}</p>
+                  </div>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowMessageDetail(false)} 
+                style={{ 
+                  background: 'rgba(255,255,255,0.05)', 
+                  border: '1px solid rgba(255,255,255,0.1)', 
+                  color: 'white', 
+                  width: '35px', 
+                  height: '35px', 
+                  borderRadius: '10px', 
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: '0.2s',
+                  fontSize: '1.2rem'
+                }}
+                onMouseOver={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+                onMouseOut={(e) => e.target.style.background = 'rgba(255,255,255,0.05)'}
+              >✕</button>
+            </div>
+            
+            <div style={{ 
+              background: 'rgba(255,255,255,0.02)', 
+              padding: '30px', 
+              borderRadius: '20px', 
+              border: '1px solid rgba(255,255,255,0.05)',
+              minHeight: '200px',
+              maxHeight: '400px',
+              overflowY: 'auto',
+              lineHeight: '1.8',
+              color: '#cbd5e1',
+              fontSize: '1.05rem',
+              whiteSpace: 'pre-wrap'
+            }}>
+              {selectedMessage.body}
+            </div>
+
+            <div style={{ marginTop: '30px', display: 'flex', justifyContent: 'flex-end' }}>
+              <button 
+                className="primary-btn" 
+                style={{ 
+                  width: 'auto', 
+                  padding: '12px 30px', 
+                  background: 'rgba(255,255,255,0.05)', 
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: '12px',
+                  color: 'white',
+                  cursor: 'pointer'
+                }} 
+                onClick={() => setShowMessageDetail(false)}
+              >
+                {lang === 'tr' ? 'Listeye Dön' : 'Back to List'}
               </button>
             </div>
           </div>

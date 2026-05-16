@@ -73,6 +73,11 @@ function Signup() {
       return;
     }
 
+    if (!email.endsWith("@deepguard.com")) {
+      setErrorMessage(t.invalid_domain);
+      return;
+    }
+
     const passRegex = /^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:";'<>?]).{8,}$/;
     if (!passRegex.test(password)) {
       setErrorMessage(t.pass_short);

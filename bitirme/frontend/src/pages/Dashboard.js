@@ -28,11 +28,14 @@ function Dashboard() {
   const [deletedHistory, setDeletedHistory] = useState([]);
   const [isTimingOut, setIsTimingOut] = useState(false);
   
-  // --- MESSAGING STATE ---
   const [messages, setMessages] = useState([]);
+  const [messageFolder, setMessageFolder] = useState("inbox");
   const [usersList, setUsersList] = useState([]);
   const [showComposeModal, setShowComposeModal] = useState(false);
+  const [selectedMessage, setSelectedMessage] = useState(null);
+  const [showMessageDetail, setShowMessageDetail] = useState(false);
   const [composeData, setComposeData] = useState({ receiver_email: "", subject: "", body: "" });
+  const [sendingMessage, setSendingMessage] = useState(false);
 
   const [notification, setNotification] = useState({ message: "", type: "", visible: false });
   const [confirmModal, setConfirmModal] = useState({ 
@@ -85,15 +88,15 @@ function Dashboard() {
     } catch (err) { console.error(err); }
   }, []);
 
-  const fetchMessages = useCallback(async () => {
+  const fetchMessages = useCallback(async (folder = messageFolder) => {
     const token = localStorage.getItem("token");
     try {
-      const res = await axios.get("http://localhost:8000/messages/inbox", {
+      const res = await axios.get(`http://localhost:8000/messages/folder/${folder}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setMessages(res.data);
     } catch (err) { console.error(err); }
-  }, []);
+  }, [messageFolder]);
 
   const fetchUsersForMsg = useCallback(async () => {
     try {
@@ -209,10 +212,11 @@ function Dashboard() {
     } else if (activeTab === 'favoriler') {
       fetchFavorites();
     } else if (activeTab === 'inbox') {
-      fetchMessages();
+      fetchMessages(messageFolder);
       fetchUsersForMsg();
     }
-  }, [activeTab, fetchDeletedHistory, fetchHistory, fetchFavorites, fetchMessages, fetchUsersForMsg]);
+  }, [activeTab, messageFolder, fetchDeletedHistory, fetchHistory, fetchFavorites, fetchMessages, fetchUsersForMsg]);
+
 
   const handleAutoLogout = useCallback(() => {
     setIsTimingOut(true);
@@ -563,8 +567,67 @@ function Dashboard() {
     } finally { setLoading(false); }
   };
 
+  const handleMessageClick = async (msg) => {
+    setSelectedMessage(msg);
+    setShowMessageDetail(true);
+    
+    if (!msg.is_read) {
+      const token = localStorage.getItem("token");
+      try {
+        await axios.patch(`http://localhost:8000/messages/${msg.id}/read`, {}, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, is_read: true } : m));
+      } catch (err) {
+        console.error("Error marking message as read:", err);
+      }
+    }
+  };
+
+  const handleToggleMessageFavorite = async (e, msgId) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/messages/favorite/${msgId}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(prev => prev.map(m => m.id === msgId ? { ...m, is_important: res.data.is_important } : m));
+      showNotification(res.data.is_important ? (lang === 'tr' ? "Önemli olarak işaretlendi" : "Marked as important") : (lang === 'tr' ? "Önemli işareti kaldırıldı" : "Removed from important"), "success");
+    } catch (err) { console.error(err); }
+  };
+
+  const handleToggleMessageTrash = async (e, msgId) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/messages/trash/${msgId}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(prev => prev.filter(m => m.id !== msgId));
+      showNotification(res.data.is_deleted ? (lang === 'tr' ? "Çöp kutusuna taşındı" : "Moved to trash") : (lang === 'tr' ? "Çöp kutusundan çıkarıldı" : "Removed from trash"), "success");
+    } catch (err) { console.error(err); }
+  };
+
+  const handleToggleMessageSpam = async (e, msgId) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    try {
+      const res = await axios.patch(`http://localhost:8000/messages/spam/${msgId}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessages(prev => prev.filter(m => m.id !== msgId));
+      showNotification(res.data.is_spam ? (lang === 'tr' ? "Spam olarak işaretlendi" : "Marked as spam") : (lang === 'tr' ? "Spam işareti kaldırıldı" : "Removed from spam"), "success");
+    } catch (err) { console.error(err); }
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
+    if (!composeData.receiver_email) {
+      showNotification(lang === 'tr' ? "Lütfen bir alıcı seçin." : "Please select a recipient.", "error");
+      return;
+    }
+    
+    setSendingMessage(true);
     const token = localStorage.getItem("token");
     try {
       await axios.post("http://localhost:8000/messages/send", composeData, {
@@ -573,9 +636,13 @@ function Dashboard() {
       showNotification(lang === 'tr' ? "Mesaj başarıyla gönderildi!" : "Message sent successfully!", "success");
       setShowComposeModal(false);
       setComposeData({ receiver_email: "", subject: "", body: "" });
-      fetchMessages();
+      if (messageFolder === 'sent') {
+        fetchMessages('sent');
+      }
     } catch (err) {
       showNotification(err.response?.data?.detail || t.server_error, "error");
+    } finally {
+      setSendingMessage(false);
     }
   };
 
@@ -1024,70 +1091,163 @@ function Dashboard() {
             )}
           </div>
         ) : activeTab === 'inbox' ? (
-          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-              <h2 style={{ color: 'var(--text-main)', margin: 0 }}>📩 {lang === 'tr' ? 'Mesajlar' : 'Messages'}</h2>
+          <div className="history-container" style={{ animation: 'fadeIn 0.4s ease', display: 'flex', gap: '30px', padding: '0', background: 'transparent' }}>
+            <div style={{ 
+              width: '240px', 
+              background: 'rgba(255,255,255,0.03)', 
+              borderRadius: '24px', 
+              padding: '20px', 
+              display: 'flex', 
+              flexDirection: 'column', 
+              gap: '8px',
+              border: '1px solid rgba(255,255,255,0.05)',
+              height: 'fit-content'
+            }}>
               <button 
                 className="primary-btn" 
                 style={{ 
-                  width: 'auto', 
-                  padding: '10px 20px', 
-                  background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-                  boxShadow: '0 0 15px rgba(99, 102, 241, 0.4)',
+                  marginBottom: '20px', 
+                  background: 'linear-gradient(135deg, #6366f1, #a855f7)', 
+                  boxShadow: '0 10px 20px rgba(99, 102, 241, 0.3)',
                   border: 'none',
-                  borderRadius: '12px'
+                  borderRadius: '14px',
+                  fontWeight: '700'
                 }}
                 onClick={() => setShowComposeModal(true)}
               >
                 + {lang === 'tr' ? 'Yeni Mesaj' : 'New Message'}
               </button>
+
+              {[
+                { id: 'inbox', label: lang === 'tr' ? 'Gelen Kutusu' : 'Inbox', icon: '📥' },
+                { id: 'sent', label: lang === 'tr' ? 'Gönderilenler' : 'Sent', icon: '📤' },
+                { id: 'important', label: lang === 'tr' ? 'Önemli' : 'Important', icon: '⭐' },
+                { id: 'spam', label: lang === 'tr' ? 'Spam' : 'Spam', icon: '🚫' },
+                { id: 'trash', label: lang === 'tr' ? 'Çöp Kutusu' : 'Trash', icon: '🗑️' }
+              ].map(folder => (
+                <div 
+                  key={folder.id}
+                  onClick={() => setMessageFolder(folder.id)}
+                  style={{
+                    padding: '12px 18px',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    transition: '0.3s',
+                    background: messageFolder === folder.id ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
+                    color: messageFolder === folder.id ? '#818cf8' : 'rgba(255,255,255,0.6)',
+                    fontWeight: messageFolder === folder.id ? '700' : '500',
+                    border: messageFolder === folder.id ? '1px solid rgba(99, 102, 241, 0.2)' : '1px solid transparent'
+                  }}
+                  onMouseOver={(e) => { if (messageFolder !== folder.id) e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
+                  onMouseOut={(e) => { if (messageFolder !== folder.id) e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <span style={{ fontSize: '1.1rem' }}>{folder.icon}</span>
+                  <span>{folder.label}</span>
+                </div>
+              ))}
             </div>
 
-            {messages.length === 0 ? (
-              <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
-                <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
-                <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Gelen kutunuz şu an boş.' : 'Your inbox is currently empty.'}</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '10px' }}>
-                  {lang === 'tr' ? 'Sistem bildirimleri ve mesajlar burada görünecektir.' : 'System notifications and messages will appear here.'}
-                </p>
-              </div>
-            ) : (
-              messages.map((msg) => (
-                <div key={msg.id} className="stat-card history-item" style={{ 
-                  marginBottom: '10px', 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  gap: '10px',
-                  borderLeft: msg.is_read ? 'none' : '4px solid #6366f1'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        {!msg.is_read && <div className="unread-dot" />}
-                        <h4 style={{ margin: 0, fontSize: '1.1rem' }}>{msg.subject}</h4>
-                      </div>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {new Date(msg.created_at).toLocaleString('tr-TR')}
-                      </p>
-                    </div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '8px' }}>
-                      {lang === 'tr' ? 'Gelen' : 'Received'}
-                    </span>
-                  </div>
-                  <div style={{ 
-                    background: 'rgba(0,0,0,0.2)', 
-                    padding: '15px', 
-                    borderRadius: '10px', 
-                    fontSize: '0.95rem', 
-                    lineHeight: '1.5',
-                    color: '#e2e8f0',
-                    whiteSpace: 'pre-wrap'
-                  }}>
-                    {msg.body}
-                  </div>
+            <div style={{ flex: 1 }}>
+              {messages.length === 0 ? (
+                <div className="stat-card" style={{ textAlign: 'center', padding: '100px', border: '1px dashed var(--border-color)', background: 'rgba(255,255,255,0.02)', borderRadius: '24px' }}>
+                  <div style={{ fontSize: '4rem', marginBottom: '20px', opacity: 0.3 }}>📬</div>
+                  <h3 style={{ color: 'var(--text-muted)' }}>{lang === 'tr' ? 'Henüz bir mesajınız yok.' : 'You don\'t have any messages yet.'}</h3>
                 </div>
-              ))
-            )}
+              ) : (
+                <div style={{ borderRadius: '24px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', boxShadow: '0 20px 40px rgba(0,0,0,0.2)' }}>
+                  {messages.map((msg, index) => (
+                    <div 
+                      key={msg.id} 
+                      onClick={() => handleMessageClick(msg)}
+                      className="inbox-row"
+                      style={{ 
+                        padding: '20px 25px', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '20px',
+                        cursor: 'pointer',
+                        borderBottom: index === messages.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.05)',
+                        transition: 'all 0.3s ease',
+                        background: msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(99, 102, 241, 0.03)'),
+                        borderLeft: msg.is_important ? '4px solid #fbbf24' : '4px solid transparent'
+                      }}
+                      onMouseOver={(e) => { 
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; 
+                        if (msg.is_important) e.currentTarget.style.borderLeftColor = '#fff';
+                      }}
+                      onMouseOut={(e) => { 
+                        e.currentTarget.style.background = msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(99, 102, 241, 0.03)'); 
+                        if (msg.is_important) e.currentTarget.style.borderLeftColor = '#fbbf24';
+                      }}
+                    >
+                      <div 
+                        onClick={(e) => handleToggleMessageFavorite(e, msg.id)}
+                        style={{ 
+                          fontSize: '1.3rem', 
+                          color: msg.is_important ? '#fbbf24' : 'rgba(255,255,255,0.1)', 
+                          cursor: 'pointer',
+                          transition: '0.3s',
+                          textShadow: msg.is_important ? '0 0 10px rgba(251, 191, 36, 0.5)' : 'none'
+                        }}
+                      >
+                        {msg.is_important ? '⭐' : '☆'}
+                      </div>
+
+                      <div style={{ minWidth: '150px', maxWidth: '200px', fontWeight: msg.is_read ? '400' : '700', color: msg.is_read ? 'rgba(255,255,255,0.5)' : 'white', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {messageFolder === 'sent' ? `To: ${msg.receiver_email}` : msg.sender_name}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ fontWeight: msg.is_read ? '400' : '700', color: 'white', marginRight: '10px' }}>{msg.subject}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.9rem' }}>- {msg.body.substring(0, 80)}...</span>
+                      </div>
+
+                      <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                        {new Date(msg.created_at).toLocaleDateString('tr-TR')}
+                      </div>
+
+                      {/* Folder Actions */}
+                      <div style={{ display: 'flex', gap: '10px', marginLeft: '10px' }}>
+                        {messageFolder === 'trash' ? (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleToggleMessageTrash(e, msg.id); }}
+                            style={{ background: 'transparent', border: 'none', color: '#4ade80', cursor: 'pointer', fontSize: '1rem' }}
+                            title={lang === 'tr' ? 'Geri Yükle' : 'Restore'}
+                          >🔄</button>
+                        ) : (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); setConfirmModal({ visible: true, title: t.delete, message: lang === 'tr' ? 'Bu mesajı silmek istediğinize emin misiniz?' : 'Are you sure you want to delete this message?', confirmText: t.yes_confirm, cancelText: t.cancel, onConfirm: () => handleToggleMessageTrash(e, msg.id), isDanger: true }); }}
+                            style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.2)', cursor: 'pointer', fontSize: '1rem' }}
+                            onMouseOver={(e) => e.currentTarget.style.color = '#ef4444'}
+                            onMouseOut={(e) => e.currentTarget.style.color = 'rgba(255,255,255,0.2)'}
+                            title={lang === 'tr' ? 'Sil' : 'Delete'}
+                          >🗑️</button>
+                        )}
+
+                        {messageFolder === 'spam' ? (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleToggleMessageSpam(e, msg.id); }}
+                            style={{ background: 'transparent', border: 'none', color: '#4ade80', cursor: 'pointer', fontSize: '1rem' }}
+                            title={lang === 'tr' ? 'Spam Değil' : 'Not Spam'}
+                          >🛡️</button>
+                        ) : messageFolder !== 'sent' && (
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleToggleMessageSpam(e, msg.id); }}
+                            style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.2)', cursor: 'pointer', fontSize: '1rem' }}
+                            onMouseOver={(e) => e.currentTarget.style.color = '#f59e0b'}
+                            onMouseOut={(e) => e.currentTarget.style.color = 'rgba(255,255,255,0.2)'}
+                            title={lang === 'tr' ? 'Spam Olarak İşaretle' : 'Mark as Spam'}
+                          >🚫</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="history-container">
@@ -1130,6 +1290,100 @@ function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* MESSAGE DETAIL MODAL */}
+      {showMessageDetail && selectedMessage && (
+        <div className="modal-overlay" style={{ zIndex: 65000, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(15px)' }} onClick={() => setShowMessageDetail(false)}>
+          <div style={{
+            maxWidth: '700px',
+            width: '90%',
+            background: 'rgba(21, 21, 33, 0.95)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: '28px',
+            padding: '40px',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            animation: 'modalFadeIn 0.3s ease'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '30px' }}>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '800', color: '#fff', letterSpacing: '-0.5px' }}>{selectedMessage.subject}</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
+                  <div style={{ 
+                    background: 'linear-gradient(135deg, #6366f1, #a855f7)', 
+                    width: '35px', 
+                    height: '35px', 
+                    borderRadius: '10px', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    fontWeight: 'bold',
+                    color: 'white'
+                  }}>
+                    {selectedMessage.sender_name ? selectedMessage.sender_name[0] : 'S'}
+                  </div>
+                  <div>
+                    <p style={{ margin: 0, fontSize: '1rem', fontWeight: '600', color: '#e2e8f0' }}>{selectedMessage.sender_name}</p>
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>{new Date(selectedMessage.created_at).toLocaleString('tr-TR')}</p>
+                  </div>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowMessageDetail(false)} 
+                style={{ 
+                  background: 'rgba(255,255,255,0.05)', 
+                  border: '1px solid rgba(255,255,255,0.1)', 
+                  color: 'white', 
+                  width: '35px', 
+                  height: '35px', 
+                  borderRadius: '10px', 
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: '0.2s',
+                  fontSize: '1.2rem'
+                }}
+                onMouseOver={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+                onMouseOut={(e) => e.target.style.background = 'rgba(255,255,255,0.05)'}
+              >✕</button>
+            </div>
+            
+            <div style={{ 
+              background: 'rgba(255,255,255,0.02)', 
+              padding: '30px', 
+              borderRadius: '20px', 
+              border: '1px solid rgba(255,255,255,0.05)',
+              minHeight: '200px',
+              maxHeight: '400px',
+              overflowY: 'auto',
+              lineHeight: '1.8',
+              color: '#cbd5e1',
+              fontSize: '1.05rem',
+              whiteSpace: 'pre-wrap'
+            }}>
+              {selectedMessage.body}
+            </div>
+
+            <div style={{ marginTop: '30px', display: 'flex', justifyContent: 'flex-end' }}>
+              <button 
+                className="primary-btn" 
+                style={{ 
+                  width: 'auto', 
+                  padding: '12px 30px', 
+                  background: 'rgba(255,255,255,0.05)', 
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: '12px',
+                  color: 'white',
+                  cursor: 'pointer'
+                }} 
+                onClick={() => setShowMessageDetail(false)}
+              >
+                {lang === 'tr' ? 'Listeye Dön' : 'Back to List'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* COMPOSE MESSAGE MODAL */}
       {showComposeModal && (
@@ -1185,7 +1439,29 @@ function Dashboard() {
                 ></textarea>
               </div>
               <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
-                <button type="submit" className="primary-btn" style={{ flex: 1 }}>{lang === 'tr' ? 'Gönder' : 'Send'}</button>
+                <button 
+                  type="submit" 
+                  className="primary-btn" 
+                  disabled={sendingMessage}
+                  style={{ 
+                    flex: 1, 
+                    opacity: sendingMessage ? 0.7 : 1, 
+                    cursor: sendingMessage ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px'
+                  }}
+                >
+                  {sendingMessage ? (
+                    <>
+                      <div className="loader" style={{ width: '16px', height: '16px', borderWidth: '2px' }}></div>
+                      {lang === 'tr' ? 'Gönderiliyor...' : 'Sending...'}
+                    </>
+                  ) : (
+                    lang === 'tr' ? 'Gönder' : 'Send'
+                  )}
+                </button>
                 <button type="button" className="primary-btn" style={{ flex: 1, background: 'rgba(255,255,255,0.05)' }} onClick={() => setShowComposeModal(false)}>{t.cancel}</button>
               </div>
             </form>
@@ -1196,19 +1472,20 @@ function Dashboard() {
       {selectedMedia && (
         <div className="modal-overlay" style={{
           zIndex: 50000,
-          background: 'rgba(0, 0, 0, 0.6)',
-          backdropFilter: 'blur(5px)',
+          background: 'rgba(0, 0, 0, 0.7)',
+          backdropFilter: 'blur(30px)',
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center'
         }} onClick={() => setSelectedMedia(null)}>
           <div style={{
-            width: '50vw',
-            height: '70vh',
-            background: 'rgba(21, 21, 33, 0.98)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            width: '55vw',
+            height: '75vh',
+            background: 'rgba(21, 21, 33, 0.75)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,255,255,0.15)',
             boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.9)',
-            borderRadius: '15px',
+            borderRadius: '25px',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -1256,7 +1533,8 @@ function Dashboard() {
               display: 'flex', 
               justifyContent: 'center', 
               alignItems: 'center', 
-              background: '#000',
+              background: 'rgba(15, 23, 42, 0.4)',
+              backdropFilter: 'blur(10px)',
               overflow: 'hidden'
             }}>
               {selectedMedia.type === 'video' ? (
@@ -1272,13 +1550,66 @@ function Dashboard() {
       )}
 
       {reportData && (
-        <div className="modal-overlay" onClick={() => setReportData(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ width: '85vw', height: '90vh', padding: '20px' }}>
-            <div className="report-modal-header" style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: '15px' }}>
-              <button className="primary-btn" style={{ width: 'auto', padding: '8px 20px' }} onClick={() => reportData.doc.save(reportData.filename)}>📥 {lang === 'tr' ? 'İndir' : 'Download'}</button>
-              <button className="close-modal" onClick={() => setReportData(null)} style={{ position: 'static', background: '#ef4444' }}>{t.close} ✕</button>
+        <div className="modal-overlay" style={{ zIndex: 60000, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(30px)' }} onClick={() => setReportData(null)}>
+          <div style={{ 
+            width: '68vw', 
+            height: '88vh', 
+            background: 'rgba(15, 23, 42, 0.75)', 
+            backdropFilter: 'blur(20px)',
+            borderRadius: '35px', 
+            padding: '30px',
+            border: '1px solid rgba(255,255,255,0.15)',
+            boxShadow: '0 50px 100px -20px rgba(0,0,0,0.9)',
+            display: 'flex',
+            flexDirection: 'column',
+            animation: 'modalFadeIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: 'white' }}>📊 {lang === 'tr' ? 'Analiz Sertifikası' : 'Analysis Certificate'}</h3>
+                <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>{reportData.filename}</p>
+              </div>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button 
+                  className="primary-btn" 
+                  style={{ 
+                    width: 'auto', 
+                    padding: '10px 20px', 
+                    background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+                    borderRadius: '12px',
+                    fontSize: '0.85rem'
+                  }} 
+                  onClick={() => reportData.doc.save(reportData.filename)}
+                >
+                  📥 {lang === 'tr' ? 'İndir' : 'Download'}
+                </button>
+                <button 
+                  onClick={() => setReportData(null)}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    color: 'white',
+                    padding: '10px 15px',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    fontWeight: 'bold',
+                    fontSize: '0.85rem',
+                    transition: '0.3s'
+                  }}
+                  onMouseOver={(e) => { e.target.style.background = '#ef4444'; e.target.style.borderColor = '#ef4444'; }}
+                  onMouseOut={(e) => { e.target.style.background = 'rgba(255, 255, 255, 0.05)'; e.target.style.borderColor = 'rgba(255, 255, 255, 0.1)'; }}
+                >
+                  ✕
+                </button>
+              </div>
             </div>
-            <iframe src={`${reportData.url}#toolbar=0`} className="pdf-frame" title="Rapor" style={{ width: '100%', height: '100%', border: 'none', background: 'white' }} />
+            <div style={{ flex: 1, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(10px)', borderRadius: '18px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <iframe 
+                src={`${reportData.url}#view=FitH&toolbar=0&navpanes=0`} 
+                title="Rapor" 
+                style={{ width: '100%', height: '100%', border: 'none' }} 
+              />
+            </div>
           </div>
         </div>
       )}

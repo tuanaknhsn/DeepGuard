@@ -13,6 +13,7 @@ function App() {
   const [emails, setEmails] = useState([]);
   const [selectedEmail, setSelectedEmail] = useState(null);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
   // --- ÇIKIŞ FONKSİYONU ---
@@ -25,6 +26,7 @@ function App() {
     setEmail('');
     setPassword('');
     setError('');
+    setSuccess('');
     setEmails([]);
     setSelectedEmail(null);
   }, []);
@@ -52,8 +54,13 @@ function App() {
       setError('Şifreler eşleşmiyor!');
       return;
     }
+    if (!signupData.email.endsWith('@deepguard.com')) {
+      setError('Sadece @deepguard.com uzantılı e-postalar kabul edilmektedir!');
+      return;
+    }
     setLoading(true);
     setError('');
+    setSuccess('');
     try {
       const response = await axios.post(`${API_BASE}/auth/deepmail/signup`, {
         first_name: signupData.firstName,
@@ -65,7 +72,7 @@ function App() {
       localStorage.setItem('access_token', response.data.access_token);
       localStorage.setItem('user_email', response.data.email);
       setIsLoggedIn(true);
-      alert('Hesabınız başarıyla oluşturuldu!');
+      setSuccess('Hesabınız başarıyla oluşturuldu!');
     } catch (err) {
       setError(err.response?.data?.detail || 'Kayıt başarısız.');
     } finally {
@@ -78,6 +85,7 @@ function App() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
     try {
       const response = await axios.post(`${API_BASE}/auth/deepmail/login`, {
         email,
@@ -116,11 +124,12 @@ function App() {
           <p className="subtitle">Dahili Mesajlaşma Sistemi</p>
 
           <div className="auth-tabs" style={{ display: 'flex', background: 'rgba(0,0,0,0.2)', padding: '5px', borderRadius: '12px', marginBottom: '30px' }}>
-             <button onClick={() => { setAuthMode('login'); setError(''); }} style={{ flex: 1, padding: '10px', border: 'none', borderRadius: '8px', background: authMode === 'login' ? 'var(--primary)' : 'transparent', color: 'white', fontWeight: '600', cursor: 'pointer', transition: '0.3s' }}>Giriş Yap</button>
-             <button onClick={() => { setAuthMode('signup'); setError(''); }} style={{ flex: 1, padding: '10px', border: 'none', borderRadius: '8px', background: authMode === 'signup' ? 'var(--primary)' : 'transparent', color: 'white', fontWeight: '600', cursor: 'pointer', transition: '0.3s' }}>Kayıt Ol</button>
+             <button onClick={() => { setAuthMode('login'); setError(''); setSuccess(''); }} style={{ flex: 1, padding: '10px', border: 'none', borderRadius: '8px', background: authMode === 'login' ? 'var(--primary)' : 'transparent', color: 'white', fontWeight: '600', cursor: 'pointer', transition: '0.3s' }}>Giriş Yap</button>
+             <button onClick={() => { setAuthMode('signup'); setError(''); setSuccess(''); }} style={{ flex: 1, padding: '10px', border: 'none', borderRadius: '8px', background: authMode === 'signup' ? 'var(--primary)' : 'transparent', color: 'white', fontWeight: '600', cursor: 'pointer', transition: '0.3s' }}>Kayıt Ol</button>
           </div>
 
           {error && <div className="error-bar">{error}</div>}
+          {success && <div className="success-bar">{success}</div>}
 
           {authMode === 'login' ? (
             <form onSubmit={handleLogin}>
