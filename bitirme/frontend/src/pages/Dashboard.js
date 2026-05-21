@@ -27,7 +27,7 @@ function Dashboard() {
 
   const [deletedHistory, setDeletedHistory] = useState([]);
   const [isTimingOut, setIsTimingOut] = useState(false);
-  
+
   const [messages, setMessages] = useState([]);
   const [messageFolder, setMessageFolder] = useState("inbox");
   const [usersList, setUsersList] = useState([]);
@@ -38,12 +38,12 @@ function Dashboard() {
   const [sendingMessage, setSendingMessage] = useState(false);
 
   const [notification, setNotification] = useState({ message: "", type: "", visible: false });
-  const [confirmModal, setConfirmModal] = useState({ 
-    visible: false, 
-    title: "", 
-    message: "", 
-    confirmText: "", 
-    cancelText: "", 
+  const [confirmModal, setConfirmModal] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    confirmText: "",
+    cancelText: "",
     onConfirm: null,
     isDanger: false
   });
@@ -140,7 +140,7 @@ function Dashboard() {
 
   const getStrengthInfo = (pass) => {
     if (!pass) return { width: '0%', color: '#1a1f26', label: '' };
-    
+
     const hasUpper = /[A-Z]/.test(pass);
     const hasSymbol = /[.,!@#$%^&*()_+|~=`{}[:";'<>?]/.test(pass);
     const isLongEnough = pass.length >= 8;
@@ -148,7 +148,7 @@ function Dashboard() {
     if (!isLongEnough) {
       return { width: '33%', color: '#ef4444', label: t.weak };
     }
-    
+
     if (isLongEnough && (hasUpper && hasSymbol)) {
       return { width: '100%', color: '#22c55e', label: t.strong };
     }
@@ -162,7 +162,7 @@ function Dashboard() {
 
   const handlePasswordUpdate = async (e) => {
     e.preventDefault();
-    
+
     // Şifre karmaşıklığı kontrolü (8 karakter, 1 büyük harf (Türkçe dahil), 1 sembol)
     const passRegex = /^(?=.*[A-ZĞÜŞİÖÇ])(?=.*[.,!@#$%^&*()_+|~=`{}[:";'<>?]).{8,}$/;
     if (!passRegex.test(passwords.new)) {
@@ -261,12 +261,12 @@ function Dashboard() {
       const res = await axios.patch(`http://localhost:8000/analysis/favorite/${id}`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
       setHistory(prev => prev.map(item => item.id === id ? { ...item, is_favorite: res.data.is_favorite } : item));
       setFavorites(prev => {
         if (res.data.is_favorite) {
           // Eğer zaten listede yoksa ekle (opsiyonel, fetchHistory her durumda yapabilir)
-          return prev; 
+          return prev;
         } else {
           return prev.filter(item => item.id !== id);
         }
@@ -278,9 +278,9 @@ function Dashboard() {
       if (analysisResult && analysisResult.id === id) {
         setAnalysisResult(prev => ({ ...prev, is_favorite: res.data.is_favorite }));
       }
-      
-      const msg = res.data.is_favorite 
-        ? (lang === 'tr' ? "Favorilere eklendi ❤️" : "Added to favorites ❤️") 
+
+      const msg = res.data.is_favorite
+        ? (lang === 'tr' ? "Favorilere eklendi ❤️" : "Added to favorites ❤️")
         : (lang === 'tr' ? "Favorilerden çıkarıldı" : "Removed from favorites");
       showNotification(msg, "success");
     } catch (err) {
@@ -300,7 +300,7 @@ function Dashboard() {
     setConfirmModal({
       visible: true,
       title: lang === 'tr' ? "Analizi Sil" : "Delete Analysis",
-      message: lang === 'tr' 
+      message: lang === 'tr'
         ? `Bu analiz kaydını çöp kutusuna taşımak istediğinize emin misiniz?\n(${fileName})`
         : `Are you sure you want to move this analysis record to trash?\n(${fileName})`,
       confirmText: lang === 'tr' ? "Evet, Sil" : "Yes, Delete",
@@ -320,8 +320,8 @@ function Dashboard() {
           const msg = lang === 'tr' ? "Analiz çöp kutusuna taşındı." : "Analysis moved to trash.";
           showNotification(t.brand + " - " + msg, "success");
 
-          await fetchHistory(); 
-          await fetchDeletedHistory(); 
+          await fetchHistory();
+          await fetchDeletedHistory();
 
         } catch (err) {
           console.error("Silme hatası:", err);
@@ -338,7 +338,7 @@ function Dashboard() {
     setConfirmModal({
       visible: true,
       title: lang === 'tr' ? "Kalıcı Olarak Sil" : "Permanently Delete",
-      message: lang === 'tr' 
+      message: lang === 'tr'
         ? `Bu analiz kaydını KALICI olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!\n(${fileName})`
         : `Are you sure you want to PERMANENTLY delete this analysis? This action cannot be undone!\n(${fileName})`,
       confirmText: lang === 'tr' ? "Evet, Kalıcı Sil" : "Yes, Delete Permanently",
@@ -366,7 +366,7 @@ function Dashboard() {
     setConfirmModal({
       visible: true,
       title: lang === 'tr' ? "Analizi Geri Yükle" : "Restore Analysis",
-      message: lang === 'tr' 
+      message: lang === 'tr'
         ? `Bu analizi geri yüklemek istiyor musunuz?\n(${fileName})`
         : `Do you want to restore this analysis?\n(${fileName})`,
       confirmText: lang === 'tr' ? "Geri Yükle" : "Restore",
@@ -414,11 +414,11 @@ function Dashboard() {
     doc.setFontSize(28);
     doc.setTextColor(255, 255, 255);
     doc.text("DEEPGUARD", 14, 25);
-    
+
     doc.setFontSize(10);
     doc.setTextColor(203, 213, 225); // #cbd5e1
     doc.text(lang === 'tr' ? "YAPAY ZEKA MEDYA ANALİZ SERTİFİKASI" : "AI MEDIA ANALYSIS CERTIFICATE", 14, 32);
-    
+
     doc.setFontSize(9);
     doc.setTextColor(148, 163, 184); // #94a3b8
     doc.text(`${lang === 'tr' ? 'Rapor No' : 'Report No'}: DG-${Math.floor(100000 + Math.random() * 900000)}`, 150, 25);
@@ -440,15 +440,15 @@ function Dashboard() {
       resultColor = [245, 158, 11]; // Turuncu
       resultText = t.suspicious;
     }
-    
+
     // Kutu Arka Planı (Koyu Gri)
     doc.setFillColor(30, 41, 59); // #1e293b
     doc.roundedRect(14, 45, 182, 30, 3, 3, 'F');
-    
+
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(10);
     doc.text(lang === 'tr' ? "ANALİZ TESPİTİ" : "DETECTION RESULT", 25, 55);
-    
+
     doc.setFontSize(22);
     doc.setTextColor(resultColor[0], resultColor[1], resultColor[2]);
     doc.text(resultText.toUpperCase(), 25, 67);
@@ -457,7 +457,7 @@ function Dashboard() {
     const barWidth = 140;
     const barHeight = 6;
     const barX = 40;
-    
+
     // Gerçek Barı
     doc.setFontSize(8);
     doc.setTextColor(255, 255, 255);
@@ -465,7 +465,7 @@ function Dashboard() {
     doc.setFillColor(51, 65, 85); // Boş bar
     doc.roundedRect(barX, 80, barWidth, barHeight, 3, 3, 'F');
     doc.setFillColor(34, 197, 94); // Yeşil doluluk
-    doc.roundedRect(barX, 80, barWidth * (parseFloat(scoreText)/100), barHeight, 3, 3, 'F');
+    doc.roundedRect(barX, 80, barWidth * (parseFloat(scoreText) / 100), barHeight, 3, 3, 'F');
     doc.text(`%${scoreText}`, 185, 84);
 
     // Deepfake Barı
@@ -474,17 +474,17 @@ function Dashboard() {
     doc.setFillColor(51, 65, 85); // Boş bar
     doc.roundedRect(barX, 90, barWidth, barHeight, 3, 3, 'F');
     doc.setFillColor(239, 68, 68); // Kırmızı doluluk
-    doc.roundedRect(barX, 90, barWidth * (parseFloat(fakeScoreText)/100), barHeight, 3, 3, 'F');
+    doc.roundedRect(barX, 90, barWidth * (parseFloat(fakeScoreText) / 100), barHeight, 3, 3, 'F');
     doc.text(`%${fakeScoreText}`, 185, 94);
 
     // --- 6. PARAMETRE TABLOSU (Dark Theme) ---
     autoTable(doc, {
       startY: 105,
-      styles: { 
-        font: "Roboto", 
-        fontSize: 9, 
-        cellPadding: 4, 
-        textColor: [255, 255, 255], 
+      styles: {
+        font: "Roboto",
+        fontSize: 9,
+        cellPadding: 4,
+        textColor: [255, 255, 255],
         fillColor: [15, 23, 42],
         lineWidth: 0
       },
@@ -509,13 +509,13 @@ function Dashboard() {
     doc.setFontSize(9);
     doc.setTextColor(239, 68, 68);
     doc.text(lang === 'tr' ? "Yasal Bilgilendirme ve Sorumluluk Reddi" : "Legal Notice and Disclaimer", 14, finalY + 15);
-    
+
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
-    const disclaimerText = lang === 'tr' 
+    const disclaimerText = lang === 'tr'
       ? "Bu belge yapay zeka tarafından oluşturulmuştur. Analiz sonuçları olasılıksal verilere dayanmaktadır ve mutlak kesinlik taşımaz. DeepGuard, bu raporun kullanımından doğabilecek hukuki süreçlerden sorumlu tutulamaz."
       : "This document is AI-generated. Analysis results are based on probabilistic data and do not imply absolute certainty. DeepGuard cannot be held liable for legal processes arising from the use of this report.";
-    
+
     const splitDisclaimer = doc.splitTextToSize(disclaimerText, 180);
     doc.text(splitDisclaimer, 14, finalY + 22);
 
@@ -534,7 +534,7 @@ function Dashboard() {
     // --- 9. FOOTER ---
     doc.setFontSize(7);
     doc.setTextColor(71, 85, 105);
-    const footerMsg = lang === 'tr' 
+    const footerMsg = lang === 'tr'
       ? "Bu belge DeepGuard AI tarafından üretilmiştir. Güvenli dijital gelecek için."
       : "This document was produced by DeepGuard AI. For a secure digital future.";
     doc.text(footerMsg, 14, 285);
@@ -570,7 +570,7 @@ function Dashboard() {
   const handleMessageClick = async (msg) => {
     setSelectedMessage(msg);
     setShowMessageDetail(true);
-    
+
     if (!msg.is_read) {
       const token = localStorage.getItem("token");
       try {
@@ -626,7 +626,7 @@ function Dashboard() {
       showNotification(lang === 'tr' ? "Lütfen bir alıcı seçin." : "Please select a recipient.", "error");
       return;
     }
-    
+
     setSendingMessage(true);
     const token = localStorage.getItem("token");
     try {
@@ -695,9 +695,9 @@ function Dashboard() {
 
       {/* ÖZEL ONAY MODALI */}
       {confirmModal.visible && (
-        <div className="modal-overlay" style={{ 
-          zIndex: 40000, 
-          background: 'rgba(0,0,0,0.4)', 
+        <div className="modal-overlay" style={{
+          zIndex: 40000,
+          background: 'rgba(0,0,0,0.4)',
           backdropFilter: 'blur(15px)',
           display: 'flex',
           justifyContent: 'center',
@@ -820,14 +820,14 @@ function Dashboard() {
       )}
 
       {/* SIDEBAR */}
-      <Sidebar 
-        activeTab={activeTab} 
-        setActiveTab={setActiveTab} 
-        userRole={userRole} 
-        t={t} 
+      <Sidebar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        userRole={userRole}
+        t={t}
         lang={lang}
-        fetchDeletedHistory={fetchDeletedHistory} 
-        setAnalysisResult={setAnalysisResult} 
+        fetchDeletedHistory={fetchDeletedHistory}
+        setAnalysisResult={setAnalysisResult}
       />
 
       <div className="main-content">
@@ -1015,11 +1015,11 @@ function Dashboard() {
                   <h3 style={{ color: 'var(--primary-purple)' }}>{t.processing}</h3>
                 </div>
               ) : analysisResult ? (
-                <div className="stat-card" style={{ 
+                <div className="stat-card" style={{
                   position: 'relative',
                   padding: '45px 35px 35px 35px',
                   animation: 'fadeIn 0.5s ease',
-                  marginTop: '30px', 
+                  marginTop: '30px',
                   borderLeft: `6px solid ${analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`,
                   display: 'grid',
                   gridTemplateColumns: '1fr 2fr',
@@ -1028,8 +1028,8 @@ function Dashboard() {
                 }}>
                   {/* Action buttons floating at top right */}
                   <div style={{ position: 'absolute', top: '15px', right: '15px', display: 'flex', gap: '8px', alignItems: 'center', zIndex: 10 }}>
-                    <button 
-                      onClick={() => handleToggleFavorite(analysisResult.id)} 
+                    <button
+                      onClick={() => handleToggleFavorite(analysisResult.id)}
                       className={`favorite-btn ${analysisResult.is_favorite ? 'active' : 'inactive'}`}
                       title={analysisResult.is_favorite ? "Favorilerden Çıkar" : "Favorilere Ekle"}
                       style={{ fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer' }}
@@ -1037,15 +1037,15 @@ function Dashboard() {
                       {analysisResult.is_favorite ? '❤️' : '♡'}
                     </button>
                     {analysisResult.id && (
-                      <button 
-                        onClick={() => handleDelete(analysisResult.id, true)} 
+                      <button
+                        onClick={() => handleDelete(analysisResult.id, true)}
                         style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.8rem' }}
                       >
                         🗑️ {t.delete}
                       </button>
                     )}
-                    <button 
-                      onClick={() => setAnalysisResult(null)} 
+                    <button
+                      onClick={() => setAnalysisResult(null)}
                       className="close-btn"
                       style={{ background: 'rgba(255, 255, 255, 0.05)', color: 'var(--text-main)', border: '1px solid var(--border)', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.8rem' }}
                     >
@@ -1073,13 +1073,13 @@ function Dashboard() {
                         {analysisResult.processing_time || "0.00"}s
                       </div>
                     </div>
-                    <button 
-                      className="primary-btn" 
+                    <button
+                      className="primary-btn"
                       onClick={() => handleReportPreview(analysisResult)}
-                      style={{ 
-                        width: 'auto', 
-                        padding: '12px 24px', 
-                        fontSize: '0.9rem', 
+                      style={{
+                        width: 'auto',
+                        padding: '12px 24px',
+                        fontSize: '0.9rem',
                         fontWeight: '600',
                         borderRadius: '12px',
                         background: 'linear-gradient(135deg, #6366f1, #a855f7)',
@@ -1104,7 +1104,7 @@ function Dashboard() {
           </>
         ) : activeTab === 'favoriler' ? (
           <div className="history-container">
-            <h2 style={{ color: 'var(--text-main)', marginBottom: '30px' }}>💖 {t.favorites}</h2>
+            <h2 style={{ color: 'var(--text-main)', marginBottom: '30px' }}>❤️ {t.favorites}</h2>
             {favorites.length === 0 ? (
               <div className="stat-card" style={{ textAlign: 'center', padding: '40px' }}>
                 <p style={{ color: 'var(--text-muted)' }}>{t.favorites_empty}</p>
@@ -1113,8 +1113,8 @@ function Dashboard() {
               favorites.map((item) => (
                 <div key={item.id} className="stat-card history-item" style={{ marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'default' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flex: 1 }}>
-                    <button 
-                      onClick={() => handleToggleFavorite(item.id)} 
+                    <button
+                      onClick={() => handleToggleFavorite(item.id)}
                       className={`favorite-btn ${item.is_favorite ? 'active' : 'inactive'}`}
                       style={{ fontSize: '1.2rem', padding: '0', border: 'none' }}
                     >
@@ -1126,13 +1126,13 @@ function Dashboard() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ 
-                      color: item.result === 'REAL' ? '#4ade80' : item.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171', 
-                      fontWeight: 'bold', 
-                      background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : item.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)', 
-                      padding: '4px 10px', 
-                      borderRadius: '100px', 
-                      fontSize: '0.8rem' 
+                    <span style={{
+                      color: item.result === 'REAL' ? '#4ade80' : item.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171',
+                      fontWeight: 'bold',
+                      background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : item.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+                      padding: '4px 10px',
+                      borderRadius: '100px',
+                      fontSize: '0.8rem'
                     }}>
                       %{(item.confidence_score * 100).toFixed(1)} {item.result === 'REAL' ? t.real : item.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
                     </span>
@@ -1146,22 +1146,22 @@ function Dashboard() {
           </div>
         ) : activeTab === 'inbox' ? (
           <div className="history-container" style={{ animation: 'fadeIn 0.4s ease', display: 'flex', gap: '30px', padding: '0', background: 'transparent' }}>
-            <div style={{ 
-              width: '240px', 
-              background: 'rgba(255,255,255,0.03)', 
-              borderRadius: '24px', 
-              padding: '20px', 
-              display: 'flex', 
-              flexDirection: 'column', 
+            <div style={{
+              width: '240px',
+              background: 'rgba(255,255,255,0.03)',
+              borderRadius: '24px',
+              padding: '20px',
+              display: 'flex',
+              flexDirection: 'column',
               gap: '8px',
               border: '1px solid rgba(255,255,255,0.05)',
               height: 'fit-content'
             }}>
-              <button 
-                className="primary-btn" 
-                style={{ 
-                  marginBottom: '20px', 
-                  background: 'linear-gradient(135deg, #6366f1, #a855f7)', 
+              <button
+                className="primary-btn"
+                style={{
+                  marginBottom: '20px',
+                  background: 'linear-gradient(135deg, #6366f1, #a855f7)',
                   boxShadow: '0 10px 20px rgba(99, 102, 241, 0.3)',
                   border: 'none',
                   borderRadius: '14px',
@@ -1179,7 +1179,7 @@ function Dashboard() {
                 { id: 'spam', label: lang === 'tr' ? 'Spam' : 'Spam', icon: '🚫' },
                 { id: 'trash', label: lang === 'tr' ? 'Çöp Kutusu' : 'Trash', icon: '🗑️' }
               ].map(folder => (
-                <div 
+                <div
                   key={folder.id}
                   onClick={() => setMessageFolder(folder.id)}
                   style={{
@@ -1213,14 +1213,14 @@ function Dashboard() {
               ) : (
                 <div style={{ borderRadius: '24px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', boxShadow: '0 20px 40px rgba(0,0,0,0.2)' }}>
                   {messages.map((msg, index) => (
-                    <div 
-                      key={msg.id} 
+                    <div
+                      key={msg.id}
                       onClick={() => handleMessageClick(msg)}
                       className="inbox-row"
-                      style={{ 
-                        padding: '20px 25px', 
-                        display: 'flex', 
-                        alignItems: 'center', 
+                      style={{
+                        padding: '20px 25px',
+                        display: 'flex',
+                        alignItems: 'center',
                         gap: '20px',
                         cursor: 'pointer',
                         borderBottom: index === messages.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.05)',
@@ -1228,20 +1228,20 @@ function Dashboard() {
                         background: msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(99, 102, 241, 0.03)'),
                         borderLeft: msg.is_important ? '4px solid #fbbf24' : '4px solid transparent'
                       }}
-                      onMouseOver={(e) => { 
-                        e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; 
+                      onMouseOver={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
                         if (msg.is_important) e.currentTarget.style.borderLeftColor = '#fff';
                       }}
-                      onMouseOut={(e) => { 
-                        e.currentTarget.style.background = msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(99, 102, 241, 0.03)'); 
+                      onMouseOut={(e) => {
+                        e.currentTarget.style.background = msg.is_important ? 'rgba(251, 191, 36, 0.02)' : (msg.is_read ? 'transparent' : 'rgba(99, 102, 241, 0.03)');
                         if (msg.is_important) e.currentTarget.style.borderLeftColor = '#fbbf24';
                       }}
                     >
-                      <div 
+                      <div
                         onClick={(e) => handleToggleMessageFavorite(e, msg.id)}
-                        style={{ 
-                          fontSize: '1.3rem', 
-                          color: msg.is_important ? '#fbbf24' : 'rgba(255,255,255,0.1)', 
+                        style={{
+                          fontSize: '1.3rem',
+                          color: msg.is_important ? '#fbbf24' : 'rgba(255,255,255,0.1)',
                           cursor: 'pointer',
                           transition: '0.3s',
                           textShadow: msg.is_important ? '0 0 10px rgba(251, 191, 36, 0.5)' : 'none'
@@ -1266,13 +1266,13 @@ function Dashboard() {
                       {/* Folder Actions */}
                       <div style={{ display: 'flex', gap: '10px', marginLeft: '10px' }}>
                         {messageFolder === 'trash' ? (
-                          <button 
+                          <button
                             onClick={(e) => { e.stopPropagation(); handleToggleMessageTrash(e, msg.id); }}
                             style={{ background: 'transparent', border: 'none', color: '#4ade80', cursor: 'pointer', fontSize: '1rem' }}
                             title={lang === 'tr' ? 'Geri Yükle' : 'Restore'}
                           >🔄</button>
                         ) : (
-                          <button 
+                          <button
                             onClick={(e) => { e.stopPropagation(); setConfirmModal({ visible: true, title: t.delete, message: lang === 'tr' ? 'Bu mesajı silmek istediğinize emin misiniz?' : 'Are you sure you want to delete this message?', confirmText: t.yes_confirm, cancelText: t.cancel, onConfirm: () => handleToggleMessageTrash(e, msg.id), isDanger: true }); }}
                             style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.2)', cursor: 'pointer', fontSize: '1rem' }}
                             onMouseOver={(e) => e.currentTarget.style.color = '#ef4444'}
@@ -1282,13 +1282,13 @@ function Dashboard() {
                         )}
 
                         {messageFolder === 'spam' ? (
-                          <button 
+                          <button
                             onClick={(e) => { e.stopPropagation(); handleToggleMessageSpam(e, msg.id); }}
                             style={{ background: 'transparent', border: 'none', color: '#4ade80', cursor: 'pointer', fontSize: '1rem' }}
                             title={lang === 'tr' ? 'Spam Değil' : 'Not Spam'}
                           >🛡️</button>
                         ) : messageFolder !== 'sent' && (
-                          <button 
+                          <button
                             onClick={(e) => { e.stopPropagation(); handleToggleMessageSpam(e, msg.id); }}
                             style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.2)', cursor: 'pointer', fontSize: '1rem' }}
                             onMouseOver={(e) => e.currentTarget.style.color = '#f59e0b'}
@@ -1311,8 +1311,8 @@ function Dashboard() {
               history.map((item) => (
                 <div key={item.id} className="stat-card history-item" style={{ marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'default' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flex: 1 }}>
-                    <button 
-                      onClick={() => handleToggleFavorite(item.id)} 
+                    <button
+                      onClick={() => handleToggleFavorite(item.id)}
                       className={`favorite-btn ${item.is_favorite ? 'active' : 'inactive'}`}
                       style={{ fontSize: '1.2rem', padding: '0', border: 'none' }}
                     >
@@ -1324,13 +1324,13 @@ function Dashboard() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ 
-                      color: item.result === 'REAL' ? '#4ade80' : item.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171', 
-                      fontWeight: 'bold', 
-                      background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : item.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)', 
-                      padding: '4px 10px', 
-                      borderRadius: '100px', 
-                      fontSize: '0.8rem' 
+                    <span style={{
+                      color: item.result === 'REAL' ? '#4ade80' : item.result === 'SUSPICIOUS' ? '#f59e0b' : '#f87171',
+                      fontWeight: 'bold',
+                      background: item.result === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : item.result === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+                      padding: '4px 10px',
+                      borderRadius: '100px',
+                      fontSize: '0.8rem'
                     }}>
                       %{(item.confidence_score * 100).toFixed(1)} {item.result === 'REAL' ? t.real : item.result === 'SUSPICIOUS' ? t.suspicious : t.fake}
                     </span>
@@ -1362,14 +1362,14 @@ function Dashboard() {
               <div style={{ flex: 1 }}>
                 <h3 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '800', color: '#fff', letterSpacing: '-0.5px' }}>{selectedMessage.subject}</h3>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
-                  <div style={{ 
-                    background: 'linear-gradient(135deg, #6366f1, #a855f7)', 
-                    width: '35px', 
-                    height: '35px', 
-                    borderRadius: '10px', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
+                  <div style={{
+                    background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+                    width: '35px',
+                    height: '35px',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     fontWeight: 'bold',
                     color: 'white'
                   }}>
@@ -1381,15 +1381,15 @@ function Dashboard() {
                   </div>
                 </div>
               </div>
-              <button 
-                onClick={() => setShowMessageDetail(false)} 
-                style={{ 
-                  background: 'rgba(255,255,255,0.05)', 
-                  border: '1px solid rgba(255,255,255,0.1)', 
-                  color: 'white', 
-                  width: '35px', 
-                  height: '35px', 
-                  borderRadius: '10px', 
+              <button
+                onClick={() => setShowMessageDetail(false)}
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  color: 'white',
+                  width: '35px',
+                  height: '35px',
+                  borderRadius: '10px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -1401,11 +1401,11 @@ function Dashboard() {
                 onMouseOut={(e) => e.target.style.background = 'rgba(255,255,255,0.05)'}
               >✕</button>
             </div>
-            
-            <div style={{ 
-              background: 'rgba(255,255,255,0.02)', 
-              padding: '30px', 
-              borderRadius: '20px', 
+
+            <div style={{
+              background: 'rgba(255,255,255,0.02)',
+              padding: '30px',
+              borderRadius: '20px',
               border: '1px solid rgba(255,255,255,0.05)',
               minHeight: '200px',
               maxHeight: '400px',
@@ -1419,17 +1419,17 @@ function Dashboard() {
             </div>
 
             <div style={{ marginTop: '30px', display: 'flex', justifyContent: 'flex-end' }}>
-              <button 
-                className="primary-btn" 
-                style={{ 
-                  width: 'auto', 
-                  padding: '12px 30px', 
-                  background: 'rgba(255,255,255,0.05)', 
+              <button
+                className="primary-btn"
+                style={{
+                  width: 'auto',
+                  padding: '12px 30px',
+                  background: 'rgba(255,255,255,0.05)',
                   border: '1px solid rgba(255,255,255,0.1)',
                   borderRadius: '12px',
                   color: 'white',
                   cursor: 'pointer'
-                }} 
+                }}
                 onClick={() => setShowMessageDetail(false)}
               >
                 {lang === 'tr' ? 'Listeye Dön' : 'Back to List'}
@@ -1458,9 +1458,9 @@ function Dashboard() {
             <form onSubmit={handleSendMessage}>
               <div className="input-group">
                 <label>{lang === 'tr' ? 'Alıcı' : 'Recipient'}</label>
-                <select 
-                  value={composeData.receiver_email} 
-                  onChange={(e) => setComposeData({...composeData, receiver_email: e.target.value})}
+                <select
+                  value={composeData.receiver_email}
+                  onChange={(e) => setComposeData({ ...composeData, receiver_email: e.target.value })}
                   required
                   style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', border: '1px solid var(--border-color)', color: 'white', marginTop: '8px', padding: '12px', borderRadius: '12px' }}
                 >
@@ -1472,20 +1472,20 @@ function Dashboard() {
               </div>
               <div className="input-group">
                 <label>{lang === 'tr' ? 'Konu' : 'Subject'}</label>
-                <input 
-                  type="text" 
-                  value={composeData.subject} 
-                  onChange={(e) => setComposeData({...composeData, subject: e.target.value})}
+                <input
+                  type="text"
+                  value={composeData.subject}
+                  onChange={(e) => setComposeData({ ...composeData, subject: e.target.value })}
                   placeholder={lang === 'tr' ? 'Mesaj konusu' : 'Message subject'}
-                  required 
+                  required
                   style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', border: '1px solid var(--border-color)', color: 'white', marginTop: '8px', padding: '12px', borderRadius: '12px' }}
                 />
               </div>
               <div className="input-group">
                 <label>{lang === 'tr' ? 'Mesaj' : 'Message'}</label>
-                <textarea 
-                  value={composeData.body} 
-                  onChange={(e) => setComposeData({...composeData, body: e.target.value})}
+                <textarea
+                  value={composeData.body}
+                  onChange={(e) => setComposeData({ ...composeData, body: e.target.value })}
                   placeholder={lang === 'tr' ? 'Mesajınızı buraya yazın...' : 'Write your message here...'}
                   rows="5"
                   required
@@ -1493,13 +1493,13 @@ function Dashboard() {
                 ></textarea>
               </div>
               <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
-                <button 
-                  type="submit" 
-                  className="primary-btn" 
+                <button
+                  type="submit"
+                  className="primary-btn"
                   disabled={sendingMessage}
-                  style={{ 
-                    flex: 1, 
-                    opacity: sendingMessage ? 0.7 : 1, 
+                  style={{
+                    flex: 1,
+                    opacity: sendingMessage ? 0.7 : 1,
                     cursor: sendingMessage ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1545,7 +1545,7 @@ function Dashboard() {
             overflow: 'hidden',
             animation: 'modalFadeIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }} onClick={(e) => e.stopPropagation()}>
-            
+
             {/* Modal Header */}
             <div style={{
               display: 'flex',
@@ -1558,7 +1558,7 @@ function Dashboard() {
               <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '700', letterSpacing: '0.5px' }}>
                 📁 {selectedMedia.title}
               </span>
-              <button 
+              <button
                 onClick={() => setSelectedMedia(null)}
                 style={{
                   background: 'rgba(239, 68, 68, 0.1)',
@@ -1582,11 +1582,11 @@ function Dashboard() {
             </div>
 
             {/* Modal Body / Media Content */}
-            <div style={{ 
-              flex: 1, 
-              display: 'flex', 
-              justifyContent: 'center', 
-              alignItems: 'center', 
+            <div style={{
+              flex: 1,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
               background: 'rgba(15, 23, 42, 0.4)',
               backdropFilter: 'blur(10px)',
               overflow: 'hidden'
@@ -1605,12 +1605,12 @@ function Dashboard() {
 
       {reportData && (
         <div className="modal-overlay" style={{ zIndex: 60000, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(30px)' }} onClick={() => setReportData(null)}>
-          <div style={{ 
-            width: '68vw', 
-            height: '88vh', 
-            background: 'rgba(15, 23, 42, 0.75)', 
+          <div style={{
+            width: '68vw',
+            height: '88vh',
+            background: 'rgba(15, 23, 42, 0.75)',
             backdropFilter: 'blur(20px)',
-            borderRadius: '35px', 
+            borderRadius: '35px',
             padding: '30px',
             border: '1px solid rgba(255,255,255,0.15)',
             boxShadow: '0 50px 100px -20px rgba(0,0,0,0.9)',
@@ -1624,20 +1624,20 @@ function Dashboard() {
                 <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>{reportData.filename}</p>
               </div>
               <div style={{ display: 'flex', gap: '10px' }}>
-                <button 
-                  className="primary-btn" 
-                  style={{ 
-                    width: 'auto', 
-                    padding: '10px 20px', 
+                <button
+                  className="primary-btn"
+                  style={{
+                    width: 'auto',
+                    padding: '10px 20px',
                     background: 'linear-gradient(135deg, #6366f1, #a855f7)',
                     borderRadius: '12px',
                     fontSize: '0.85rem'
-                  }} 
+                  }}
                   onClick={() => reportData.doc.save(reportData.filename)}
                 >
                   📥 {lang === 'tr' ? 'İndir' : 'Download'}
                 </button>
-                <button 
+                <button
                   onClick={() => setReportData(null)}
                   style={{
                     background: 'rgba(255, 255, 255, 0.05)',
@@ -1658,10 +1658,10 @@ function Dashboard() {
               </div>
             </div>
             <div style={{ flex: 1, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(10px)', borderRadius: '18px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.05)' }}>
-              <iframe 
-                src={`${reportData.url}#view=FitH&toolbar=0&navpanes=0`} 
-                title="Rapor" 
-                style={{ width: '100%', height: '100%', border: 'none' }} 
+              <iframe
+                src={`${reportData.url}#view=FitH&toolbar=0&navpanes=0`}
+                title="Rapor"
+                style={{ width: '100%', height: '100%', border: 'none' }}
               />
             </div>
           </div>
