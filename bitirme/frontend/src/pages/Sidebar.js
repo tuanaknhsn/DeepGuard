@@ -1,15 +1,27 @@
 import { useNavigate, useLocation } from "react-router-dom";
-import { translations } from "../translations";
 
 function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
     const navigate = useNavigate();
     const location = useLocation();
-    
-    // Dil değişkenini tanımla
-    const lang = localStorage.getItem('lang') || 'tr';
-
-    // Şu an Admin Panel'de miyiz?
     const isAdminPage = location.pathname === "/admin-panel";
+
+    const menuItems = isAdminPage ? [
+        { id: 'dashboard', label: t.admin_management || "YÖNETİM", icon: '📊' },
+        { id: 'users', label: t.admin_users || "Kullanıcılar", icon: '👥' },
+        { id: 'analyses', label: t.admin_analyses || "Sistem Analizleri", icon: '🔍' },
+        { id: 'inbox', label: t.admin_inbox || "Gelen Kutusu", icon: '📩' },
+        { id: 'status', label: t.admin_status || "Sunucu Durumu", icon: '⚡' },
+        { id: 'settings', label: t.settings || "Sistem Ayarları", icon: '⚙️' },
+    ] : [
+        { id: 'analiz', label: t.analysis || "Analiz", icon: '🛡️' },
+        { id: 'gecmis', label: t.history || "Geçmiş", icon: '📜' },
+        { id: 'favoriler', label: t.favorites || "Favoriler", icon: '❤️' },
+        { id: 'inbox', label: t.inbox || "Mesajlar", icon: '📩' },
+        { id: 'cop', label: t.trash || "Son Silinenler", icon: '🗑️' },
+        { id: 'about', label: t.about || "Hakkında", icon: 'ℹ️' },
+        ...(userRole === 'admin' ? [{ id: 'admin', label: t.admin_panel || "Yönetim Paneli", icon: '🛡️' }] : []),
+        { id: 'ayarlar', label: t.settings || "Ayarlar", icon: '⚙️' },
+    ];
 
     const handleMenuClick = (tabName) => {
         if (tabName === "about") {
@@ -19,8 +31,6 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
         } else if (tabName === "dashboard_return") {
             navigate("/dashboard");
         } else {
-            // Eğer Admin sayfasındaysak sekmeyi Admin sekmelerine göre değiştir
-            // Değilsek Dashboard sekmelerine göre değiştir
             if (isAdminPage) {
                 setActiveTab(tabName);
             } else {
@@ -34,86 +44,57 @@ function Sidebar({ activeTab, setActiveTab, userRole, t = {} }) {
     };
 
     return (
-        <div className="sidebar" style={{ borderRight: isAdminPage ? '1px solid rgba(248, 113, 113, 0.2)' : 'none' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '40px' }}>
-                <div className="logo-icon" style={{
-                    width: '25px', height: '25px', fontSize: '0.8rem',
-                    background: isAdminPage ? '#f87171' : 'var(--primary-purple)'
-                }}>🛡️</div>
-                <span style={{ fontWeight: 'bold', letterSpacing: '1px', color: 'var(--text-main)' }}>
-                    DeepGuard {isAdminPage && <span style={{ fontSize: '0.7rem', color: '#f87171' }}>ADMIN</span>}
-                </span>
-            </div>
-
-            <div className="sidebar-menu">
-                {isAdminPage ? (
-                    /* --- ADMİN PANEL MENÜSÜ --- */
-                    <>
-                        <p 
-                            className="sidebar-label" 
-                            style={{ 
-                                cursor: 'pointer', 
-                                color: activeTab === 'dashboard' ? '#f87171' : 'var(--text-muted)',
-                                transition: 'color 0.3s'
-                            }}
-                            onClick={() => handleMenuClick('dashboard')}
-                        >
-                            {t.admin_management || "YÖNETİM"}
-                        </p>
-                        <div className={`menu-item ${activeTab === 'users' ? 'active' : ''}`}
-                            style={{ color: activeTab === 'users' ? '#f87171' : 'white', borderColor: activeTab === 'users' ? '#f87171' : 'transparent' }}
-                            onClick={() => handleMenuClick('users')}>
-                            👥 {t.admin_users || "Kullanıcılar"}
+        <div className="sidebar">
+            <div className="logo-section" style={{ marginBottom: '50px', padding: '0 10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div className="logo-icon" style={{ 
+                        background: isAdminPage ? 'var(--admin-accent)' : 'var(--primary)',
+                        padding: '10px', borderRadius: '12px', fontSize: '1.2rem',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        width: '40px', height: '40px', boxSizing: 'border-box'
+                    }}>🛡️</div>
+                    <div>
+                        <div style={{ fontWeight: '800', fontSize: '1.1rem', letterSpacing: '1px' }}>DEEPGUARD</div>
+                        <div style={{ fontSize: '0.65rem', color: isAdminPage ? 'var(--admin-accent)' : 'var(--primary)', fontWeight: 'bold' }}>
+                            {isAdminPage ? 'ADMIN PORTAL' : 'AI ANALYSIS'}
                         </div>
-                        <div className={`menu-item ${activeTab === 'analyses' ? 'active' : ''}`}
-                            style={{ color: activeTab === 'analyses' ? '#f87171' : 'white', borderColor: activeTab === 'analyses' ? '#f87171' : 'transparent' }}
-                            onClick={() => handleMenuClick('analyses')}>
-                            🔍 {t.admin_analyses || "Sistem Analizleri"}
-                        </div>
-                        <div className={`menu-item ${activeTab === 'inbox' ? 'active' : ''}`}
-                            style={{ color: activeTab === 'inbox' ? '#f87171' : 'white', borderColor: activeTab === 'inbox' ? '#f87171' : 'transparent' }}
-                            onClick={() => handleMenuClick('inbox')}>
-                            📩 {t.admin_inbox || "Gelen Kutusu"}
-                        </div>
-                        <div className="menu-item" onClick={() => handleMenuClick('dashboard_return')}>🔙 {t.admin_return || "Dashboard'a Dön"}</div>
-
-                        <p className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</p>
-                        <div className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
-                            style={{ color: activeTab === 'settings' ? '#f87171' : 'white', borderColor: activeTab === 'settings' ? '#f87171' : 'transparent' }}
-                            onClick={() => handleMenuClick('settings')}>
-                            ⚙️ {t.settings || "Sistem Ayarları"}
-                        </div>
-                        <div className={`menu-item ${activeTab === 'status' ? 'active' : ''}`}
-                            style={{ color: activeTab === 'status' ? '#f87171' : 'white', borderColor: activeTab === 'status' ? '#f87171' : 'transparent' }}
-                            onClick={() => handleMenuClick('status')}>
-                            📊 {t.admin_status || "Sunucu Durumu"}
-                        </div>
-                    </>
-                ) : (
-                    /* --- STANDART DASHBOARD MENÜSÜ --- */
-                    <>
-                        <div className="sidebar-label">{t.main_menu || "ANA MENÜ"}</div>
-                        <div className={`menu-item ${activeTab === 'analiz' ? 'active' : ''}`} onClick={() => handleMenuClick('analiz')}>🔍 {t.analysis || "Analiz"}</div>
-                        <div className={`menu-item ${activeTab === 'gecmis' ? 'active' : ''}`} onClick={() => handleMenuClick('gecmis')}>📊 {t.history || "Geçmiş"}</div>
-                        <div className={`menu-item ${activeTab === 'favoriler' ? 'active' : ''}`} onClick={() => handleMenuClick('favoriler')}>💖 {t.favorites || "Favoriler"}</div>
-                        <div className={`menu-item ${activeTab === 'inbox' ? 'active' : ''}`} onClick={() => handleMenuClick('inbox')}>📩 {t.inbox || "Mesajlar"}</div>
-                        <div className={`menu-item ${activeTab === 'cop' ? 'active' : ''}`} onClick={() => handleMenuClick('cop')}>🗑️ {t.trash || "Son Silinenler"}</div>
-
-                        <div className="sidebar-label" style={{ marginTop: '30px' }}>{t.system || "SİSTEM"}</div>
-                        {userRole === 'admin' && (
-                            <div className="menu-item" style={{ color: '#f87171', fontWeight: 'bold' }} onClick={() => handleMenuClick('admin')}>🛡️ {t.admin_panel || "Yönetim Paneli"}</div>
-                        )}
-                        <div className={`menu-item ${activeTab === 'ayarlar' ? 'active' : ''}`} onClick={() => handleMenuClick('ayarlar')}>⚙️ {t.settings || "Ayarlar"}</div>
-                    </>
-                )}
-
-                {/* Ortak Hakkında Butonu - Admin Panelinde Gizle */}
-                {!isAdminPage && (
-                    <div className={`menu-item ${activeTab === 'about' ? 'active' : ''}`} onClick={() => handleMenuClick('about')}>
-                        ℹ️ {t.about || "Hakkında"}
                     </div>
-                )}
+                </div>
             </div>
+
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {menuItems.map(item => (
+                    <div 
+                        key={item.id}
+                        className={`menu-item ${activeTab === item.id ? 'active' : ''}`}
+                        onClick={() => handleMenuClick(item.id)}
+                        style={{
+                            padding: '14px 18px',
+                            borderRadius: '12px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                            transition: '0.3s',
+                            background: activeTab === item.id ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                            color: activeTab === item.id ? (isAdminPage ? 'var(--admin-accent)' : 'var(--primary)') : 'var(--text-muted)',
+                            borderLeft: activeTab === item.id ? `4px solid ${isAdminPage ? 'var(--admin-accent)' : 'var(--primary)'}` : '4px solid transparent'
+                        }}
+                    >
+                        <span>{item.icon}</span>
+                        <span style={{ fontWeight: activeTab === item.id ? '700' : '500' }}>{item.label}</span>
+                    </div>
+                ))}
+            </nav>
+
+            {isAdminPage && (
+                <button 
+                    onClick={() => handleMenuClick('dashboard_return')}
+                    style={{ marginTop: 'auto', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border)', color: 'white', padding: '12px', borderRadius: '12px', cursor: 'pointer' }}
+                >
+                    🔙 {t.admin_return || "Dashboard'a Dön"}
+                </button>
+            )}
         </div>
     );
 }

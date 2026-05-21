@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { translations } from "../translations";
 import "../App.css";
@@ -15,6 +15,15 @@ function Login() {
   const navigate = useNavigate();
   const [lang, setLang] = useState(localStorage.getItem("lang") || "tr");
   const t = translations[lang];
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("theme") || "dark";
+    if (savedTheme === "light") {
+      document.body.classList.add("light-mode");
+    } else {
+      document.body.classList.remove("light-mode");
+    }
+  }, []);
 
   const toggleLang = (newLang) => {
     setLang(newLang);
@@ -60,7 +69,7 @@ function Login() {
   };
 
   return (
-    <div className="auth-container">
+    <div className="auth-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', position: 'relative' }}>
       {/* ÖZEL BİLDİRİM MODALI */}
       {infoModal.visible && (
         <div className="modal-overlay" style={{ 
@@ -76,9 +85,9 @@ function Login() {
             width: '90%',
             padding: '35px',
             textAlign: 'center',
-            background: 'rgba(21, 21, 33, 0.98)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.9)',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.4)',
             borderRadius: '30px',
             animation: 'modalFadeIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
@@ -98,7 +107,7 @@ function Login() {
             }}>
               {infoModal.type === 'success' ? '✅' : '❌'}
             </div>
-            <h3 style={{ color: 'white', marginBottom: '10px', fontSize: '1.4rem' }}>{infoModal.title}</h3>
+            <h3 style={{ color: 'var(--text-main)', marginBottom: '10px', fontSize: '1.4rem' }}>{infoModal.title}</h3>
             <p style={{ color: 'var(--text-muted)', marginBottom: '30px', lineHeight: '1.5' }}>{infoModal.message}</p>
             <button 
               className="primary-btn"
@@ -106,7 +115,8 @@ function Login() {
                 background: '#374151',
                 border: 'none',
                 padding: '12px 0',
-                borderRadius: '12px'
+                borderRadius: '12px',
+                width: '100%'
               }}
               onClick={() => setInfoModal({ ...infoModal, visible: false })}
             >
@@ -117,59 +127,36 @@ function Login() {
       )}
 
       {/* Dil Seçici */}
-      <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px' }}>
-        <button onClick={() => toggleLang('tr')} className={`auth-tab ${lang === 'tr' ? 'active' : ''}`} style={{ padding: '5px 10px', width: 'auto', minWidth: '40px' }}>TR</button>
-        <button onClick={() => toggleLang('en')} className={`auth-tab ${lang === 'en' ? 'active' : ''}`} style={{ padding: '5px 10px', width: 'auto', minWidth: '40px' }}>EN</button>
+      <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px', zIndex: 10 }}>
+        <button onClick={() => toggleLang('tr')} className={`auth-tab ${lang === 'tr' ? 'active' : ''}`} style={{ padding: '5px 10px', width: 'auto', minWidth: '40px', background: lang === 'tr' ? 'var(--primary)' : 'rgba(0,0,0,0.2)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>TR</button>
+        <button onClick={() => toggleLang('en')} className={`auth-tab ${lang === 'en' ? 'active' : ''}`} style={{ padding: '5px 10px', width: 'auto', minWidth: '40px', background: lang === 'en' ? 'var(--primary)' : 'rgba(0,0,0,0.2)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>EN</button>
       </div>
 
-      <div className="auth-logo-section">
-        <div className="logo-icon">🛡️</div>
-        <h1 style={{ margin: 0, letterSpacing: '2px' }}>{t.brand}</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t.system_name}</p>
-      </div>
-
-      <div className="auth-card">
-        <div className="auth-tabs">
-          <div className="auth-tab active">{t.login}</div>
-          <div className="auth-tab" onClick={() => navigate("/signup")}>{t.signup}</div>
+      <div className="auth-card" style={{ width: '100%', maxWidth: '420px', padding: '40px', background: 'var(--bg-card)', backdropFilter: 'var(--glass-blur)', borderRadius: '30px', border: '1px solid var(--border-color)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+          <div style={{ fontSize: '3rem', marginBottom: '10px' }}>🛡️</div>
+          <h1 style={{ margin: 0, fontSize: '1.8rem', letterSpacing: '2px', fontWeight: '800', color: 'var(--text-main)' }}>DEEPGUARD</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{t.system_name}</p>
         </div>
 
-        <form onSubmit={handleLogin}>
+        <div className="auth-tabs" style={{ display: 'flex', background: 'rgba(0,0,0,0.2)', padding: '5px', borderRadius: '12px', marginBottom: '30px' }}>
+          <div className="auth-tab active" style={{ flex: 1, textAlign: 'center', padding: '10px', borderRadius: '8px', background: 'var(--primary)', color: 'white', fontWeight: 'bold' }}>{t.login}</div>
+          <div className="auth-tab" onClick={() => navigate("/signup")} style={{ flex: 1, textAlign: 'center', padding: '10px', cursor: 'pointer', color: 'var(--text-muted)' }}>{t.signup}</div>
+        </div>
+
+        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="input-group">
-            <label>{t.email}</label>
-            <input
-              type="email"
-              placeholder={t.email_placeholder}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+            <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px', display: 'block' }}>{t.email}</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-main)', boxSizing: 'border-box' }} placeholder={t.email_placeholder} required />
           </div>
           <div className="input-group">
-            <label>{t.password}</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <div
-              onClick={() => navigate("/forgot-password")}
-              style={{
-                textAlign: 'right',
-                fontSize: '0.75rem',
-                color: 'var(--primary-purple)',
-                marginTop: '5px',
-                cursor: 'pointer',
-                fontWeight: '600'
-              }}
-            >
-              {t.forgot_password}
-            </div>
+            <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px', display: 'block' }}>{t.password}</label>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-main)', boxSizing: 'border-box' }} placeholder="••••••••" required />
           </div>
-          <button type="submit" className="primary-btn">{t.login}</button>
+          <button type="submit" className="primary-btn" style={{ marginTop: '10px' }}>{t.login}</button>
         </form>
+        
+        <p onClick={() => navigate("/forgot-password")} style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--primary)', marginTop: '20px', cursor: 'pointer' }}>{t.forgot_password}</p>
       </div>
     </div>
   );

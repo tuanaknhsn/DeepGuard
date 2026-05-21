@@ -1015,27 +1015,81 @@ function Dashboard() {
                   <h3 style={{ color: 'var(--primary-purple)' }}>{t.processing}</h3>
                 </div>
               ) : analysisResult ? (
-                <div className="stat-card" style={{ position: 'relative', padding: '40px', animation: 'fadeIn 0.5s ease' }}>
-                  <div style={{ position: 'absolute', top: '20px', right: '20px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <div className="stat-card" style={{ 
+                  position: 'relative',
+                  padding: '45px 35px 35px 35px',
+                  animation: 'fadeIn 0.5s ease',
+                  marginTop: '30px', 
+                  borderLeft: `6px solid ${analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`,
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 2fr',
+                  gap: '30px',
+                  alignItems: 'center'
+                }}>
+                  {/* Action buttons floating at top right */}
+                  <div style={{ position: 'absolute', top: '15px', right: '15px', display: 'flex', gap: '8px', alignItems: 'center', zIndex: 10 }}>
                     <button 
                       onClick={() => handleToggleFavorite(analysisResult.id)} 
                       className={`favorite-btn ${analysisResult.is_favorite ? 'active' : 'inactive'}`}
                       title={analysisResult.is_favorite ? "Favorilerden Çıkar" : "Favorilere Ekle"}
+                      style={{ fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer' }}
                     >
                       {analysisResult.is_favorite ? '❤️' : '♡'}
                     </button>
-                    <button onClick={() => handleReportPreview(analysisResult)} className="report-btn">📊 {t.report_preview}</button>
-                    <button onClick={() => handleDelete(analysisResult.id, true)} style={{ background: '#b91c1c', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>🗑️ {t.delete}</button>
-                    <button onClick={() => setAnalysisResult(null)} className="close-btn">✕ {t.close}</button>
+                    {analysisResult.id && (
+                      <button 
+                        onClick={() => handleDelete(analysisResult.id, true)} 
+                        style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.8rem' }}
+                      >
+                        🗑️ {t.delete}
+                      </button>
+                    )}
+                    <button 
+                      onClick={() => setAnalysisResult(null)} 
+                      className="close-btn"
+                      style={{ background: 'rgba(255, 255, 255, 0.05)', color: 'var(--text-main)', border: '1px solid var(--border)', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '0.8rem' }}
+                    >
+                      ✕ {t.close}
+                    </button>
                   </div>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ display: 'inline-block', padding: '20px 40px', borderRadius: '15px', background: analysisResult.prediction === 'REAL' ? 'rgba(74, 222, 128, 0.1)' : analysisResult.prediction === 'SUSPICIOUS' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(248, 113, 113, 0.1)', border: `2px solid ${analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171'}`, marginBottom: '30px' }}>
-                      <h2 style={{ fontSize: '3rem', margin: 0, color: analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171' }}>
-                        {analysisResult.prediction === 'REAL' ? t.real : analysisResult.prediction === 'SUSPICIOUS' ? t.suspicious : t.fake}
-                      </h2>
-                      <p style={{ fontSize: '1.2rem', margin: '10px 0 0', fontWeight: 'bold' }}>{t.confidence}: %{isNaN(analysisResult.average_score) ? "0.00" : (analysisResult.average_score * 100).toFixed(2)}</p>
-                      <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '5px' }}>{t.proc_time}: {analysisResult.processing_time || "0.00"} sn</p>
+
+                  <div style={{ textAlign: 'center', padding: '20px', borderRight: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '10px' }}>{t.analysis_title}</div>
+                    <h2 style={{ fontSize: '2.5rem', color: analysisResult.prediction === 'REAL' ? '#4ade80' : analysisResult.prediction === 'SUSPICIOUS' ? '#f59e0b' : '#f87171', margin: 0, fontWeight: '800', letterSpacing: '0.5px' }}>
+                      {analysisResult.prediction === 'REAL' ? t.real : analysisResult.prediction === 'SUSPICIOUS' ? t.suspicious : t.fake}
+                    </h2>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
+                    <div>
+                      <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '5px' }}>{t.confidence}</div>
+                      <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: 'var(--text-main)' }}>
+                        %{(analysisResult.average_score * 100).toFixed(2)}
+                      </div>
                     </div>
+                    <div>
+                      <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '5px' }}>{t.proc_time}</div>
+                      <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: 'var(--text-main)' }}>
+                        {analysisResult.processing_time || "0.00"}s
+                      </div>
+                    </div>
+                    <button 
+                      className="primary-btn" 
+                      onClick={() => handleReportPreview(analysisResult)}
+                      style={{ 
+                        width: 'auto', 
+                        padding: '12px 24px', 
+                        fontSize: '0.9rem', 
+                        fontWeight: '600',
+                        borderRadius: '12px',
+                        background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+                        boxShadow: '0 10px 20px rgba(99, 102, 241, 0.2)',
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      📊 {t.report_preview}
+                    </button>
                   </div>
                 </div>
               ) : (
