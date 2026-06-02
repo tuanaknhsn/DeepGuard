@@ -1,7 +1,10 @@
 {
-  "name": "frontend",
-  "version": "0.1.0",
+  "name": "deepguard",
+  "version": "1.0.0",
+  "description": "DeepGuard - AI-Powered Deepfake Detection Desktop Application",
   "private": true,
+  "main": "main.js",
+  "homepage": "./",
   "dependencies": {
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
@@ -21,7 +24,68 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "electron:start": "electron .",
+    "electron:build": "npm run build && electron-builder",
+    "dist": "npm run build && electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.deepguard.app",
+    "productName": "DeepGuard",
+    "extends": null,
+    "forceCodeSigning": false,
+    "copyright": "Copyright © 2026 DeepGuard",
+    "directories": {
+      "buildResources": "public",
+      "output": "dist-electron"
+    },
+    "files": [
+      "build/**/*",
+      "main.js",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/dist/deepguard_backend",
+        "to": "deepguard_backend",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "public/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "installerIcon": "public/icon.ico",
+      "uninstallerIcon": "public/icon.ico",
+      "installerHeaderIcon": "public/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DeepGuard",
+      "perMachine": false,
+      "installerLanguages": ["tr_TR", "en_US"],
+      "language": "1055"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "public/icon.ico"
+    },
+    "linux": {
+      "category": "Utility"
+    }
   },
   "eslintConfig": {
     "extends": [
@@ -40,5 +104,9 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "electron": "^42.3.1",
+    "electron-builder": "^26.8.1"
   }
 }
